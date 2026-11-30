@@ -27,26 +27,28 @@ const Mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','
 function setup() {
   cfg_();                                    // fails early if the keys are missing
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'syncAll').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('syncAll').timeBased().everyMinutes(5).create();
-  syncAll();
-  Logger.log('Drive sync is running every 5 minutes.');
+  ScriptApp.newTrigger('syncAll').timeBased().everyMinutes(1).create();
+  syncAll(true);
+  Logger.log('Drive sync is running every minute (photos), sheets every 5 minutes.');
 }
-function syncAll() {
+/* Runs every minute. Most minutes it only asks Supabase "any new photos?" (about a second) and stops.
+   Photos — DOs first — are copied the minute they arrive; the sheets and DO results every 5 minutes. */
+function syncAll(full) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;           // a previous run is still going
   try {
+    const sheetsDue = full === true || new Date().getMinutes() % 5 === 0;
+    const photosWaiting = sb_('photos?select=id&drive_status=eq.pending&limit=1').length > 0;
+    if (!photosWaiting && !sheetsDue) return;
     const ctx = context_();
-    syncPhotos_(ctx);
-    syncSku_(ctx);
-    syncBags_(ctx);
-    syncStock_(ctx);
-    syncDoResults_(ctx);
+    if (photosWaiting) syncPhotos_(ctx);
+    if (sheetsDue) { syncSku_(ctx); syncBags_(ctx); syncStock_(ctx); syncDoResults_(ctx); }
   } finally { lock.releaseLock(); }
 }
 
 /* ---------- photos (DO photos → billing; everything else → production) ---------- */
 function syncPhotos_(ctx) {
-  const rows = sb_('photos?select=*&drive_status=eq.pending&order=created_at.asc&limit=40');
+  const rows = sb_('photos?select=*&drive_status=eq.pending&order=kind.asc,created_at.asc&limit=40');   // 'do' sorts before 'packing' and 'task'
   rows.forEach(p => {
     try {
       const blob = sbFile_('photos/' + p.id + '.jpg');
@@ -176,7 +178,8 @@ function context_() {
   sb_('staff?select=id,name').forEach(s => staff[s.id] = s.name);
   sb_('clients?select=key,name,folder,bags,type,items').forEach(c => client[c.key] = c);
   sb_('departments?select=id,name').forEach(d => dept[d.id] = d.name);
-  return { staff, client, dept, ocr: ocrControl_() };
+  let ocr = null;
+  return { staff, client, dept, get ocr() { return ocr || (ocr = ocrControl_()); } };
 }
 
 /* ---------- the DO reader (DO OCR Pipeline) ----------
