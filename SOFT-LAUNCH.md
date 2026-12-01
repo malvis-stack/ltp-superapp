@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Who | Everyone: Import, Sorting, Washer, Dryers, Attires, Imperial / ironing, Packing, Export & drivers, Factory PIC, managers |
-| Alongside | Keep keying LaundryTrack Pro for **Packing, Export and SKU counts** (billing depends on them). Other departments use the app only. |
+| Alongside | **Everyone double-keys**: every entry goes in the app and in LaundryTrack Pro for the whole week |
 | Feedback | The red **⚑ Report a problem** button on every screen → Settings → Problems |
 | Dates (suggested) | Prep Wed 2 Dec · Trial Thu 3 Dec – Wed 9 Dec · Review Thu 10 Dec · LaundryTrack Pro off Mon 14 Dec |
 
@@ -36,18 +36,18 @@ One person per department reminds their team to tap ⚑, and checks each day tha
 
 | When | Who | Check |
 |---|---|---|
-| During the shift | Everyone | Key the work in the app. Packing, Export and SKU counts go in LaundryTrack Pro as well. Anything wrong or confusing → ⚑. |
+| During the shift | Everyone | Key the work in the app **and** in LaundryTrack Pro. Anything wrong or confusing → ⚑. |
 | End of shift | Each lead | Is their department's work in the app (counts, loads, checklists, photos)? Who hasn't logged in yet? |
 | Before 5am lorry | Louis / Zarith | The before-5am card on Export shows every priority outlet ✓ |
 | Morning | Malvis | Settings → **Problems**: read new reports, mark the fixed ones, and send me anything that needs a change. |
-| Morning | Malvis | Spot-check one department a day against LaundryTrack Pro (same outlets, same counts). Do Packing and Export every day. |
+| Morning | Malvis | Compare the app with LaundryTrack Pro: Packing and Export every day, plus one other department a day in rotation (Import, Washer, Dryers, Attires, Imperial). Same outlets, same counts? |
 | Morning | Malvis | Drive: last night's DOs are in **SG client - Data entry**, and photos are in **Production tracker / Daily Tracker / Photos**. |
 
 ## Go / no-go on Thu 10 Dec
 
 Switch LaundryTrack Pro off on Mon 14 Dec if:
 - [ ] Every department has worked in the app on every shift
-- [ ] No lost entries (app and LaundryTrack Pro agree for packing, lorry loads and SKU counts)
+- [ ] No lost entries: the app and LaundryTrack Pro agree in every department
 - [ ] Every DO uploaded in the app reached Drive and came back with numbers from the DO reader
 - [ ] No ⚑ problem left open that stops someone doing their job
 - [ ] Staff log in and work without help
