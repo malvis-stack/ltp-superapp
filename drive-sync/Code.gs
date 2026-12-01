@@ -65,8 +65,18 @@ function syncPhotos_(ctx) {
         folder = folderPath_(base, ['DO ' + MON[+m - 1] + ' ' + y]);
       } else {
         const dept = ctx.dept[p.dept] || p.dept || 'Other';
-        const t = Utilities.formatDate(new Date(p.created_at), TZ, 'ddMMyyyy-HHmm');
-        name = clean_(dept) + '_' + clean_(p.kind === 'packing' ? 'Packing ' + (p.label || '') : (p.what || p.sub || 'Photo')) + '-' + t + '.jpg';
+        const tm = Utilities.formatDate(new Date(p.created_at), TZ, 'HHmm'), tag = String(p.id).slice(0, 4);   // tag keeps photos taken in the same minute apart
+        const lab = String(p.label || '').split(' · ');
+        if (p.kind === 'packing' || ((p.dept === 'sor' || p.dept === 'imp') && lab.length > 1)) {
+          // date_client_outlet_department-time, e.g. 01122026_Fitness_First_FP_Sorting-2315-a1b2.jpg
+          const client = p.kind === 'packing' ? (p.sub || '') : lab[0];
+          const outlet = p.kind === 'packing' ? (p.label || '') : lab.slice(1).join(' ');
+          const day = p.photo_date.split('-').reverse().join('');
+          name = [day, client, outlet, dept].filter(String).map(clean_).join('_') + '-' + tm + '-' + tag + '.jpg';
+        } else {
+          const t = Utilities.formatDate(new Date(p.created_at), TZ, 'ddMMyyyy');
+          name = clean_(dept) + '_' + clean_(p.what || p.sub || 'Photo') + '-' + t + '-' + tm + '-' + tag + '.jpg';
+        }
         folder = folderPath_(DRIVE.PRODUCTION, ['Daily Tracker', Mon[+m - 1] + ' ' + y, 'Photos']);
       }
       const existing = folder.getFilesByName(name);
