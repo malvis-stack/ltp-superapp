@@ -68,4 +68,10 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Reports "Day" would have shown 30 days once history loaded; today's DO mismatches counted all 14 days. ✅
 - Dryer pop-up used `new Notification()`, which Android Chrome does not allow; now goes through the service worker. ✅
 - An expired login token made the outbox drop an entry as "bad"; it now waits and retries. ✅
-- Still to do: INGLE items check against DO OCR CONTROL; rest of the full function-by-function pass.
+- Supervisors could open Settings → Machines & lists, but the database only let Managers save it. ✅ (013: Supervisors may save exactly those settings)
+- A staff member finishing someone else's dryer load was quietly refused, so the load came back as running and kept ringing; the same for re-ticking someone else's sorting/checklist tick. ✅ (013: shared floor work; changes still logged)
+- Any other update the database refuses now says "Not saved" instead of looking saved. ✅
+- Supervisors saw "Add staff", which only Managers can use. ✅ hidden for them
+- Drive Sync could skip SKU counts after a backlog of 200+. ✅
+- INGLE: app and DO reader items match exactly. ✅ Alma synonym in place. ✅
+- Open: HMLET is in the app but not in the DO reader (decide: add it there, or switch it off in the app).

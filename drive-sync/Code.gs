@@ -172,7 +172,7 @@ function syncSku_(ctx) {
     last = later_(last, r.created_at, r.amended_at);
   });
   if (feed.length) writeAppSku_(feed);
-  setCursor_('SKU', last);
+  setCursor_('SKU', rows.length === 200 ? rows[rows.length - 1].created_at : last);   // full page: more are waiting
 }
 function skuLines_(ctx, r) {
   const at = Utilities.formatDate(new Date(r.amended_at || r.created_at), TZ, 'dd/MM/yyyy HH:mm');

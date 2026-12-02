@@ -229,7 +229,31 @@ Production runs past midnight, so the app never uses "the calendar date" on its 
 
 ### Reports
 
-Today only (see C1). The weekly email is not built yet (C2).
+- **Today** is counted live on the phone. **Past work days** (up to 30) come from the database function `report_days`, one row per work day (06:00 → 06:00): bags in, washer loads by washer, dryer loads, packed units, and the last LPG "Used today".
+- Tonnes = washer loads × washer size (Settings → Machines & lists), using today's sizes. DO mismatches per day use the same rules as the DO cross-check page.
+- **Email every Monday:** the addresses are kept in `app_config.reportMail` (Managers edit them). The Drive Sync checks every minute; on Monday after 07:00 it emails last week's seven work days once. `sendWeeklyReportNow()` in the script sends it on demand.
+
+### Gas emergency
+
+- Pressing it saves a row in `alerts` with the presser and the time, and shows the steps.
+- Every phone loads open alerts (last 12 hours) on each refresh, beeps once, and shows a red banner until a Supervisor+ taps **All clear** (saved with their name).
+- The `push` function alarms every Supervisor, Manager and Superadmin phone with alarms switched on. The Drive Sync emails the report list within a minute.
+
+### Phone alarms (dryer and gas)
+
+- Each phone switches them on once (menu → 🔔 Turn on phone alarms). This saves the phone in `push_subs` under whoever is logged in; a shared phone rings for the last person who logged in. iPhones need the app added to the Home Screen first.
+- The `push` edge function sends what is due and marks it sent, so it never sends twice: a dryer load gets "due soon" (Settings → alarm minutes before) and "due now" (`dryer_loads.push_stage` 1 and 2), and a gas alert is marked `pushed_at`. The Drive Sync calls it every minute; the app also calls it the moment GAS EMERGENCY is pressed.
+- When the app is open, the in-app alarm rings as before; both use the same tag, so one alarm never shows twice.
+
+### Storage & clean-up (Superadmin)
+
+- Figures come from `storage_stats()`: the real size of every file in the photos store, by kind, and task + packing photos still in the app per day.
+- **Clear** works on one 2-week block whose last day is 14+ days old. It deletes from the app only photos already copied to Google Drive (`drive_status = saved`), marks them `cleared`, and logs the count in `purge_log`. DO photos are never cleared. Cleared photos show "cleared · in Drive" with their Drive path.
+
+### Who may change what someone else saved
+
+- Anyone on shift may finish a dryer load someone else started and re-tick a sorting check or checklist item (013). The first saver never changes, and every later change is kept in `edit_history`.
+- Entries, SKU counts, stock takes and packing: only the person who saved them, or Supervisor+. If the database refuses, the phone now says "Not saved: only a supervisor can change what someone else entered."
 
 ---
 
@@ -281,7 +305,8 @@ Today only (see C1). The weekly email is not built yet (C2).
 
 ## 7. Still open
 
-- **Before the trial, decide INGLE's items.** The app counts bed sheets, duvet covers, pillow cases and towels, but the DO reader bills napkins, shirts and table cloths. Until one is corrected, every INGLE DO will show MISMATCH.
-- **Alma House:** add the synonym `DUVET COVER (Q) = Duvet/Quilt Cover (Q)` in Settings → DO OCR.
+- ✅ INGLE items now match the DO reader exactly (napkin, black napkin, green napkin, face towel, black shirt, table cloth). ✅ Alma synonym `DUVET COVER (Q)` is in SYNONYMS.
+- **HMLET** (Owen House, Cantonment Road) is in the app but not in the DO reader, so its DOs are not read or cross-checked. Add it to DO OCR CONTROL if it is still a client, or switch it off in the app.
+- Alma's `Bed Sheet (K)` and `Duvet Cover (K)` have no billing column in the DO reader. Fine while Alma has no King beds; add columns if it does.
 - **After a day of counts,** run `checkSkuNames()` in the DO reader to list any other item names that don't match.
-- **C1–C5 from the first audit:** past days in Reports, the Monday email, gas emergency alerts, the dryer alarm when the app is closed, and Storage & clean-up.
+- C1–C5 are done (see the sections above).
