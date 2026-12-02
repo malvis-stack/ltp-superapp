@@ -45,6 +45,14 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - **B4:** app synonyms and the confidence threshold are written to SYNONYMS / SETTINGS. The "Drive copy" switch was removed, because DO photos must always reach Drive.
 - **Also fixed:** Coliwoo ORCHARD DO photos were being filed in **Evolve's** Orchard folder (outlet matched without checking the client).
 
+## Round 2 · 2 Dec (dates across midnight and timing). Details are in HOW-IT-WORKS.md, section 6.
+| # | Found | Status |
+|---|---|---|
+| R1 | "Today" was fixed at the calendar date the page was opened, so one shift could be split across two dates, and sorting after midnight could miss the evening's import | ✅ work day is now 06:00 → 06:00 everywhere; open phones roll over at 06:00 |
+| R2 | A DO read before its SKU count arrived stayed NO CROSS-CHECK | ✅ hourly re-check for 4 days |
+| R3 | Dryer loads were filed in Drive by calendar date | ✅ filed by work day |
+| R4 | DO status text was out of date | ✅ |
+
 ## C · Leftover prototype features (shown but not working)
 
 | # | Function | What is wrong |

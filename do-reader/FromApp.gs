@@ -25,6 +25,14 @@
  *
  *    checkFromApp() shows what is queued. Writes nothing.
  *
+ * 3. LATE SKU COUNTS
+ *    A DO can be read before its SKU count reaches _APP_SKU (the count is
+ *    copied every 5 minutes, or the phone was offline). That row says
+ *    "NO CROSS-CHECK — no SKU count in the app". Every run looks back 4 days
+ *    for such rows and, once the count is there, compares it exactly as
+ *    writeTypeB_ would: OK, or MISMATCH with the usual email. REVIEW stays
+ *    REVIEW; RESOLVED and MISMATCH rows are never touched.
+ *
  * Needs additems.gs in this project (for ITEM rows).
  * Every helper is named fa_... so nothing clashes with Code.gs.
  *************************************************************************/
@@ -135,8 +143,15 @@ function checkFromApp() {
   });
 }
 
+/** Runs first in every runPipeline(): the FROM APP queue, then the late-count re-check. */
 function applyFromApp_() {
   if (DRY) return;
+  try { fa_queue_(); } catch (e) { Logger.log('FROM APP queue: ' + e.message); }
+  try { fa_recheck_(); } catch (e) { Logger.log('SKU re-check: ' + e.message); }
+  CONFIG = null;
+}
+
+function fa_queue_() {
   var sh = controlSs_().getSheetByName('FROM APP');
   if (!sh || sh.getLastRow() < 2) return;
   var rows = sh.getRange(2, 1, sh.getLastRow() - 1, FA_W).getValues();
@@ -229,4 +244,96 @@ function fa_item_(d) {
     d.item + ' was added in the LTP app. ' + (cols ? cols + ' tracker column(s) added this month.' : 'It appears on the trackers from the next book built.') +
     '\n\nPut its unit rate in ROW 4 of the new column on each outlet tab, or it prices at 0.');
   return { status: 'DONE', note: cols + ' column(s) added' };
+}
+
+/*══════════════════════ 3. LATE SKU COUNTS ════════════════════════════*/
+
+var FA_LOOKBACK_DAYS = 4;
+
+function fa_recheck_() {
+  CONFIG = null; loadConfig_();
+  _faSku = null;
+  var sku = fa_skuRows_(), keys = Object.keys(sku);
+  if (!keys.length) return;
+  var now = new Date(), cut = new Date(now.getTime() - FA_LOOKBACK_DAYS * 86400000);
+  cut.setHours(0, 0, 0, 0);
+  var months = [now];
+  if (monthKey_(cut) !== monthKey_(now)) months.push(cut);
+
+  Object.keys(CONFIG.CLIENTS).forEach(function (key) {
+    var c = CONFIG.CLIENTS[key];
+    if (c.type !== 'B' || !keys.some(function (k) { return k.indexOf(key + '|') === 0; })) return;
+    months.forEach(function (m) {
+      var ss;
+      try { ss = trackerSs_(c, key, m); } catch (e) { return; }
+      Object.keys(c.outlets).forEach(function (code) {
+        var tab = ss.getSheetByName(code);
+        if (tab && tab.getLastRow() >= DATA_START) fa_recheckTab_(tab, c, key, code, cut);
+      });
+    });
+  });
+}
+
+function fa_recheckTab_(tab, c, key, code, cut) {
+  var k = cols_(c, code);
+  var vals = tab.getRange(DATA_START, 1, tab.getLastRow() - DATA_START + 1, k.width).getValues();
+  vals.forEach(function (v, i) {
+    var detail = String(v[k.detail - 1] || ''), status = String(v[k.status - 1] || '').toUpperCase();
+    if (detail.indexOf('NO CROSS-CHECK — no SKU count in the app') === -1) return;
+    if (status !== 'OK' && status !== 'REVIEW') return;
+    var t = dateOfRow_(rowDateText_(v[k.date - 1]));
+    if (t === null || t < cut.getTime()) return;
+    var d = new Date(t);
+    var app = appSkuLookup_(c, key, code, d);
+    if (!app) return;                                        // still no count
+
+    var qty;
+    try { qty = JSON.parse(v[k.fJson - 1] || '[]'); } catch (e) { return; }
+    var torn = fa_torn_(detail, c.items), diffs = [];
+    CHECK_SRC = 'SKU count';
+    for (var j = 0; j < c.items.length; j++) {
+      var tj = Number(torn[j] || 0), a = Number(qty[j] || 0) - tj, b = Number(app.qty[j] || 0);
+      if (a !== b) diffs.push(c.items[j] + ': DO ' + Number(qty[j] || 0) + (tj ? ' (incl ' + tj + ' torn)' : '') + ' vs SKU count ' + b);
+    }
+    diffs = regroupDiffs_(diffs, c, key, qty, torn, app);
+    (app.unknown || []).forEach(function (u) { diffs.push('SKU count has an item with no billing column: ' + u); });
+
+    var tornPart = (detail.match(/TORN:[^]*$/) || [''])[0];
+    var rest = detail.replace(/TORN:[^]*$/, '').split(/;\s*/)
+      .filter(function (x) { return x && x.indexOf('NO CROSS-CHECK') !== 0; }).join('; ');
+    var newDetail = diffs.length ? diffs.join('; ') + ' — billing on the DO' : rest;
+    if (tornPart) newDetail = (newDetail ? newDetail + '; ' : '') + tornPart;
+    var newStatus = status === 'REVIEW' ? 'REVIEW' : diffs.length ? 'MISMATCH' : 'OK';
+
+    var row = DATA_START + i;
+    tab.getRange(row, k.status).setValue(newStatus);
+    tab.getRange(row, k.detail).setValue(newDetail);
+    if (app.url) tab.getRange(row, k.dPhoto).setValue(app.url);
+    tab.getRange(row, k.dJson).setValue(JSON.stringify(app.qty));
+    Logger.log('Re-checked ' + key + ' ' + code + ' ' + fmtDate_(d) + ' against the late SKU count → ' + newStatus);
+
+    if (newStatus === 'MISMATCH')
+      notify_('🚨 MISMATCH — ' + c.displayName + ' ' + code + ' ' + fmtDate_(d),
+        'The DO and the SKU count disagree (the count arrived after the DO was read). 24-HOUR DISPUTE WINDOW APPLIES.\n' +
+        'The row bills on the DO.\n\n' + diffs.join('\n') +
+        '\n\nDO No.: ' + (String(v[k.doNo - 1] || '').replace(/^'/, '') || '?') +
+        '\nDO photo:   ' + (v[k.fPhoto - 1] || '') +
+        '\nSKU count:  ' + (app.url || 'n/a') +
+        '\nTracker: ' + tab.getParent().getUrl() +
+        '\n\nSettle which count is right, correct the row, then set Status to RESOLVED.');
+  });
+}
+
+/* "…; TORN: Bath Towel 1; Hand Towel 2" → [1, 2, 0…] lined up with the billing columns */
+function fa_torn_(detail, items) {
+  var out = items.map(function () { return 0; });
+  var m = String(detail || '').match(/TORN:\s*([^]*)$/);
+  if (!m) return out;
+  m[1].split(';').forEach(function (part) {
+    var p = part.match(/^\s*(.+?)\s+(\d+)\s*$/);
+    if (!p) return;
+    var i = items.indexOf(p[1].trim());
+    if (i > -1) out[i] += Number(p[2]) || 0;
+  });
+  return out;
 }

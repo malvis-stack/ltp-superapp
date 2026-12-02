@@ -350,7 +350,10 @@ h1::after{content:"";display:block;width:56px;height:6px;border-radius:6px;margi
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(Math.round(n*10)/10).toLocaleString('en-GB');
 const ymd=d=>{const z=new Date(d);z.setMinutes(z.getMinutes()-z.getTimezoneOffset());return z.toISOString().slice(0,10)};
-const now=new Date();const TD=ymd(now);
+const now=new Date();
+const SHIFT_H=6;                                     // the work day starts at 06:00; 00:00–05:59 still belongs to yesterday's shift
+const workDay=()=>ymd(new Date(Date.now()-SHIFT_H*36e5));
+const TD=workDay();
 const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return ymd(d)};
 let lang='en';try{lang=localStorage.getItem('ltp-lang')||'en'}catch(e){}
 const MY_M=['ဇန်နဝါရီ','ဖေဖော်ဝါရီ','မတ်','ဧပြီ','မေ','ဇွန်','ဇူလိုင်','ဩဂုတ်','စက်တင်ဘာ','အောက်တိုဘာ','နိုဝင်ဘာ','ဒီဇင်ဘာ'];
@@ -361,6 +364,7 @@ const hhmm=()=>new Date().toTimeString().slice(0,5);
 const LEVEL={Staff:1,Supervisor:2,Manager:3,Superadmin:4};
 const slotH=t=>{const m=String(t).match(/(\d+)\s*(AM|PM)/i);if(!m)return 99;let h=+m[1]%12;if(/pm/i.test(m[2]))h+=12;if(h<6)h+=24;return h};
 const shiftNow=()=>{let h=new Date().getHours();if(h<6)h+=24;return h};
+let lastTap=Date.now();document.addEventListener('pointerdown',()=>{lastTap=Date.now()},true);
 const deliveryDate=()=>{const n=new Date(),d=ymd(n);return n.getHours()>=18?addDays(d,1):d};
 let seed=5;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];
 
@@ -596,7 +600,7 @@ function thumbs(ids,rm){if(!ids||!ids.length)return '';const g=GR.push(ids)-1;re
 const packIds=e=>[...recIds({},{kind:'packing',dept:'pck',label:e.v.outlet,what:'Packing'+(e.v.session?' · '+e.v.session:''),date:e.dd||e.date,at:e.time,by:e.by},e.phn||0),...(e.ph||[])];
 const pend=k=>(PEND[k]||[]).map(p=>p.id);
 /* turn the photos waiting at a spot into saved photos with their label */
-function commit(k,base){const ids=[];(PEND[k]||[]).forEach(p=>{delete PMETA[p.id];const m={id:p.id,...base,date:base.date||ymd(new Date()),upDate:ymd(new Date()),at:hhmm(),by:me.name,taken:p.taken,drive:'Saved'};D.photos.push(m);ids.push(p.id);sb({op:'photo',id:p.id,row:{id:p.id,kind:m.kind,dept:m.dept||null,label:m.label||null,what:m.what||null,sub:m.sub||null,photo_date:m.date,taken_at:m.taken||null}})});delete PEND[k];return ids}
+function commit(k,base){const ids=[];(PEND[k]||[]).forEach(p=>{delete PMETA[p.id];const m={id:p.id,...base,date:base.date||TD,upDate:ymd(new Date()),at:hhmm(),by:me.name,taken:p.taken,drive:'Saved'};D.photos.push(m);ids.push(p.id);sb({op:'photo',id:p.id,row:{id:p.id,kind:m.kind,dept:m.dept||null,label:m.label||null,what:m.what||null,sub:m.sub||null,photo_date:m.date,taken_at:m.taken||null}})});delete PEND[k];return ids}
 function openViewer(ids,i){U.vw={ids,i:+i||0};openModal('viewer')}
 
 /* ================= dryer alarms =================
@@ -838,7 +842,7 @@ const countTotal=x=>Object.values(x.qty).reduce((a,q)=>a+(+q.c||0)+(+q.s||0),0)+
 
 /* ================= cross-check: same rules as the DO OCR Pipeline ================= */
 function check(d){
- const c=cl(d.client);if(d.state!=='read')return {s:'Reading',c:'',why:'Waiting for the DO reader. It starts once Google Drive is connected.',rows:[]};
+ const c=cl(d.client);if(d.state!=='read')return {s:'Reading',c:'',why:'Waiting for the DO reader. It reads new DOs every hour; the result shows here within 5 minutes after that.',rows:[]};
  const res=D.resolved[d.id];
  let rows=[],src='',ref=null;
  if(c.bags)return fin({s:'Bags only',c:'ok',why:'Picked up '+(+d.ocr['Bags picked up']||0)+' bags · delivered '+(+d.ocr['Bags delivered']||0)+' bags',rows:[]});
@@ -1316,7 +1320,7 @@ const A={
  pickpk(v){if(U.pk_o!==v)dropPend('pk_ph');U.pk_o=v;clr('pk_n_');const e=D.entries.filter(x=>(x.dd||x.date)===deliveryDate()&&x.dept==='pck'&&(x.v.session||'')===psess(v)&&x.v.outlet===v).pop();if(e)(D.cfg.pack[v]||['BAGS']).forEach(f=>{if(e.v[f]!==undefined)U['pk_n_'+f]=String(e.v[f])});render()},
  packsave(){const o=U.pk_o;const ps=psess(o);const v={session:ps,outlet:o};(D.cfg.pack[o]||['BAGS']).forEach(f=>v[f]=num('pk_n_'+f)||0);
   const old=D.entries.find(x=>(x.dd||x.date)===deliveryDate()&&x.dept==='pck'&&(x.v.session||'')===ps&&x.v.outlet===o);const keep=old&&old.ph?old.ph:[];const phn=old?old.phn:undefined;const ids=[...keep,...commit('pk_ph',{kind:'packing',dept:'pck',label:o,sub:outClient(o),what:'Packing'+(ps?' · '+ps:''),date:deliveryDate()})];
-  D.entries=D.entries.filter(x=>!((x.dd||x.date)===deliveryDate()&&x.dept==='pck'&&(x.v.session||'')===ps&&x.v.outlet===o));const pe={id:old?old.id:uid(),dept:'pck',date:ymd(new Date()),dd:deliveryDate(),time:hhmm(),by:me.name,v:{...v,photos:ids.length},ph:ids,phn};D.entries.push(pe);old?fixEntry(pe):putEntry(pe);
+  D.entries=D.entries.filter(x=>!((x.dd||x.date)===deliveryDate()&&x.dept==='pck'&&(x.v.session||'')===ps&&x.v.outlet===o));const pe={id:old?old.id:uid(),dept:'pck',date:old?old.date:TD,dd:deliveryDate(),time:hhmm(),by:me.name,v:{...v,photos:ids.length},ph:ids,phn};D.entries.push(pe);old?fixEntry(pe):putEntry(pe);
   const outs=packOuts(outClient(o));const doneSet=new Set(D.entries.filter(x=>(x.dd||x.date)===deliveryDate()&&x.dept==='pck'&&(x.v.session||'')===ps).map(x=>x.v.outlet));const nx=outs.slice(outs.indexOf(o)+1).concat(outs).find(x=>!doneSet.has(x));
   toast(o+' saved'+(nx?' · next '+nx:' · all outlets done'));if(nx)A.pickpk(nx);else{U.pk_o=undefined;clr('pk_n_');render()}},
  secsubmit(v,k){const d=dp(k),s=d.secs.find(x=>x.id===v);const u='ck|'+k+'|'+v+'|';if(s.perItem){const key=TD+'|'+k+'|'+v;const rec=D.secs[key]&&D.secs[key].items?D.secs[key]:{items:{},ids:[]};let n=0;s.items.forEach((t,i)=>{if(U[u+i]&&!rec.items[i]){const ids=commit(u+'p'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+t,sub:t});rec.items[i]={by:me.name,at:hhmm(),ids};rec.ids=[...(rec.ids||[]),...ids];ckPut(k,v,'i'+i,{text:t},ids);n++}});rec.by=me.name;rec.at=hhmm();rec.photos=rec.ids.length;D.secs[key]=rec;clr(u);save();toast(n+' task'+(n>1?'s':'')+' submitted');render();return}const ids=[];s.items.forEach((t,i)=>ids.push(...commit(u+'p'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+t,sub:t})));s.photos.forEach((p,i)=>ids.push(...commit(u+'ph'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+p})));D.secs[TD+'|'+k+'|'+v]={by:me.name,at:hhmm(),photos:ids.length,ids};ckPut(k,v,'_all',{},ids);clr('ck|'+k+'|'+v+'|');toast(s.title+' submitted');render()},
@@ -1628,7 +1632,9 @@ async function loadRecent(){
  D.stockCount={};st.forEach(r=>{D.stockCount[r.count_date]={by:nmOf(r.by),at:tOf(r.created_at),vals:r.vals||{}}});Object.assign(D.stockCount,keep);
 }
 let lastSig='',ticks=0;
-async function refresh(){if(!me||document.hidden)return;try{await loadToday();if(++ticks%3===0||OUT.some(o=>/dos|sku|stock|resol/.test(o.t||'')))await loadRecent();
+async function refresh(){if(!me||document.hidden)return;
+ if(workDay()!==TD&&Date.now()-lastTap>120000&&!document.querySelector('.modal')){try{await flush()}catch(e){}if(!OUT.length){location.reload();return}}   // nobody has touched the screen for 2 minutes: nothing half-keyed is lost
+ try{await loadToday();if(++ticks%3===0||OUT.some(o=>/dos|sku|stock|resol/.test(o.t||'')))await loadRecent();
   if(ticks%3===0&&tab!=='set'&&!U.dd&&!OUT.some(o=>CTABLES.includes(o.t)||o.t==='work_schedules')){const before=JSON.stringify(CSNAP);await loadAll();me=D.staff.find(x=>x.id===me.id)||me;if(JSON.stringify(CSNAP)!==before)render()}}catch(e){return}
  const sig=JSON.stringify([D.dos.map(x=>x.state+x.id.slice(0,4)).join(),D.counts.length,Object.keys(D.stockCount).length,Object.keys(D.resolved).length,D.entries.length,D.exports.length,D.dry.map(x=>x.id),Object.keys(D.sortv).length,Object.keys(D.secs).length,Object.keys(D.slots).length,D.photos.length,D.entries.map(e=>e.id).slice(-5)]);
  const busy=document.querySelector('.modal')||npTarget||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));

@@ -476,7 +476,7 @@ function syncProduction_(ctx) {
   pull_('DRYER', 'dryer_loads?select=*', ['created_at', 'done_at', 'amended_at'], rows => {
     const g = {};
     rows.forEach(r => {
-      const day = Utilities.formatDate(new Date(r.started_at), TZ, 'yyyy-MM-dd');
+      const day = Utilities.formatDate(new Date(Date.parse(r.started_at) - 6 * 3600000), TZ, 'yyyy-MM-dd');   // the work day: a 2am load belongs to the evening shift before
       add_(g, day, 'Dryer loads', [day, r.dryer, r.session || '', flat_(r.items), hm_(r.started_at), r.due_at ? hm_(r.due_at) : '',
         r.done_at ? hm_(r.done_at) : 'still drying', ctx.staff[r.by] || '', amended_(r), r.id]);
     });
