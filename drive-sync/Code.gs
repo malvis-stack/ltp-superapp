@@ -46,12 +46,13 @@ function syncAll(full) {
   if (!lock.tryLock(1000)) return;           // a previous run is still going
   try {
     const sheetsDue = full === true || new Date().getMinutes() % 5 === 0;
-    const photosWaiting = sb_('photos?select=id&drive_status=eq.pending&limit=1').length > 0;
-    const schedWaiting = sb_('schedule_exports?select=id&drive_status=eq.pending&limit=1').length > 0;
+    const waiting = path => { try { return sb_(path).length > 0; } catch (e) { console.error(e); return false; } };   // one missing table must not stop the rest
+    const photosWaiting = waiting('photos?select=id&drive_status=eq.pending&limit=1');
+    const schedWaiting = waiting('schedule_exports?select=id&drive_status=eq.pending&limit=1');
     if (!photosWaiting && !schedWaiting && !sheetsDue) return;
     const ctx = context_();
-    if (photosWaiting) syncPhotos_(ctx);
-    if (schedWaiting) syncSchedules_(ctx);
+    if (photosWaiting) try { syncPhotos_(ctx); } catch (e) { console.error('syncPhotos_: ' + e); }
+    if (schedWaiting) try { syncSchedules_(ctx); } catch (e) { console.error('syncSchedules_: ' + e); }
     if (sheetsDue) {
       [syncSku_, syncBags_, syncStock_, syncDoResults_, syncControl_, syncProduction_, syncChecks_].forEach(f => {
         try { f(ctx); } catch (e) { console.error(f.name + ': ' + e); }   // one failing part must not stop the others
