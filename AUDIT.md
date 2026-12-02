@@ -74,4 +74,4 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Supervisors saw "Add staff", which only Managers can use. ✅ hidden for them
 - Drive Sync could skip SKU counts after a backlog of 200+. ✅
 - INGLE: app and DO reader items match exactly. ✅ Alma synonym in place. ✅
-- Open: HMLET is in the app but not in the DO reader (decide: add it there, or switch it off in the app).
+- HMLET was in the app but not in the DO reader. Decided: add it, via `addHmletToDoReader()` in the Drive Sync → FROM APP.

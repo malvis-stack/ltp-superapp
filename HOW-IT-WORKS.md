@@ -306,7 +306,7 @@ Production runs past midnight, so the app never uses "the calendar date" on its 
 ## 7. Still open
 
 - ✅ INGLE items now match the DO reader exactly (napkin, black napkin, green napkin, face towel, black shirt, table cloth). ✅ Alma synonym `DUVET COVER (Q)` is in SYNONYMS.
-- **HMLET** (Owen House, Cantonment Road) is in the app but not in the DO reader, so its DOs are not read or cross-checked. Add it to DO OCR CONTROL if it is still a client, or switch it off in the app.
+- **HMLET** (Owen House, Cantonment Road) was in the app but not in the DO reader. Decided 2 Dec: add it. Run `addHmletToDoReader()` once in the Drive Sync; the DO reader adds it on its next run. Then fill in its Billing Entity, Delivery Days and unit rates (row 4).
 - Alma's `Bed Sheet (K)` and `Duvet Cover (K)` have no billing column in the DO reader. Fine while Alma has no King beds; add columns if it does.
 - **After a day of counts,** run `checkSkuNames()` in the DO reader to list any other item names that don't match.
 - C1–C5 are done (see the sections above).
