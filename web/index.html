@@ -471,7 +471,26 @@ let D={...defaults(),docs:[],entries:[],secs:{},slots:{},sortv:{},dry:[],exports
 D.stockV=2;D.docsV=6;D.staffV=2;D.skuHistV=1;D.staff=[];
 Object.assign(D.cfg,{dryMins:{},washerKg:{},dryWarn:5,lpgKg:50,priority:[],rosterUsers:[]});
 let LOGIN_NAMES=[],READY=false;
-const save=()=>{};                       // each screen saves its own rows to Supabase as it is connected
+/* Settings → Supabase. CROWS turns what is on screen into table rows; save() sends only the rows that changed
+   since the last load/save, and removes rows that were deleted. */
+const CBASE=['key','name','type','bags','sku','stain','tc','sessions','folder','outlets','items'];
+const CROWS=()=>({
+ app_config:Object.entries(D.cfg).filter(([k,v])=>k!=='rosterUsers'&&v!==undefined).map(([key,value])=>({key,value})),
+ clients:D.clients.map((c,i)=>{const extra={};Object.keys(c).forEach(k=>{if(!CBASE.includes(k))extra[k]=c[k]});return {key:c.key,name:c.name,type:c.type||'B',bags:!!c.bags,sku:!!c.sku,stain:!!c.stain,tc:!!c.tc,sessions:c.sessions||[],folder:c.folder||null,outlets:c.outlets||[],items:c.items||[],extra,sort:i,active:true}}),
+ departments:D.depts.map((d,i)=>({id:d.id,name:d.name,log:d.log||null,secs:d.secs||[],sort:i})),
+ stock_items:D.stock.map((x,i)=>({code:x.code,name:x.name,grp:x.grp,uom:x.uom||'',min:+x.min||0,sort:i,active:true})),
+ manuals:D.docs.filter(d=>d&&d.code).map((doc,i)=>({code:doc.code,doc,sort:i})),
+ i18n:Object.entries(D.i18n||{}).map(([en,my])=>({en,my}))});
+const CKEY={app_config:'key',clients:'key',departments:'id',stock_items:'code',manuals:'code',i18n:'en'};
+const CSOFT={clients:1,stock_items:1};                      // these are switched off, not deleted (old records point at them)
+let CSNAP=null;
+const csnap=()=>{const r=CROWS(),o={};Object.keys(r).forEach(t=>{o[t]={};r[t].forEach(x=>o[t][x[CKEY[t]]]=JSON.stringify(x))});return o};
+const save=()=>{if(!READY||!CSNAP)return;const now=csnap();
+ Object.keys(now).forEach(t=>{const k=CKEY[t];
+  Object.entries(now[t]).forEach(([id,j])=>{if(CSNAP[t][id]!==j)sb({op:'upsert',t,on:k,row:JSON.parse(j)})});
+  Object.keys(CSNAP[t]).forEach(id=>{if(now[t][id]===undefined)sb(CSOFT[t]?{op:'update',t,k,v:id,row:{active:false}}:{op:'delete',t,k,v:id})})});
+ CSNAP=now};
+const CTABLES=Object.keys(CKEY);
 let me=null;
 async function loadNames(){const r=await SB.rpc('login_names');if(r.error)throw r.error;LOGIN_NAMES=r.data||[]}
 async function loadAll(){
@@ -488,7 +507,7 @@ async function loadAll(){
  D.i18n=Object.fromEntries(i18.map(r=>[r.en,r.my]));
  const nm=id=>(D.staff.find(x=>x.id===id)||{}).name||'';
  D.ws=ws.map(w=>({week:w.week,team:w.team,groups:w.groups,src:w.src||'',by:nm(w.by),at:String(w.updated_at||'').slice(0,16).replace('T',' ')}));
- READY=true;
+ READY=true;CSNAP=csnap();
 }
 let tab='home',dept='imp';
 const U={};/* all in-progress picks and numbers live here so re-renders keep them */
@@ -1506,6 +1525,7 @@ async function flush(){if(flushing||!OUT.length||!me)return;flushing=true;
     r=await SB.from('photos').insert(o.row)}
    else if(o.op==='insert')r=await SB.from(o.t).insert(o.row);
    else if(o.op==='upsert')r=await SB.from(o.t).upsert(o.row,{onConflict:o.on});
+   else if(o.op==='delete')r=await SB.from(o.t).delete().eq(o.k,o.v);
    else r=await SB.from(o.t).update(o.row).eq(o.k||'id',o.v);
    if(r.error){const c=String(r.error.code||'');
     if(c==='23505'&&o.op==='insert'){OUT.shift();continue}                 // already saved earlier
@@ -1576,7 +1596,8 @@ async function loadRecent(){
  D.stockCount={};st.forEach(r=>{D.stockCount[r.count_date]={by:nmOf(r.by),at:tOf(r.created_at),vals:r.vals||{}}});Object.assign(D.stockCount,keep);
 }
 let lastSig='',ticks=0;
-async function refresh(){if(!me||document.hidden)return;try{await loadToday();if(++ticks%3===0||OUT.some(o=>/dos|sku|stock|resol/.test(o.t||'')))await loadRecent()}catch(e){return}
+async function refresh(){if(!me||document.hidden)return;try{await loadToday();if(++ticks%3===0||OUT.some(o=>/dos|sku|stock|resol/.test(o.t||'')))await loadRecent();
+  if(ticks%3===0&&tab!=='set'&&!U.dd&&!OUT.some(o=>CTABLES.includes(o.t))){const before=JSON.stringify(CSNAP);await loadAll();me=D.staff.find(x=>x.id===me.id)||me;if(JSON.stringify(CSNAP)!==before)render()}}catch(e){return}
  const sig=JSON.stringify([D.dos.map(x=>x.state+x.id.slice(0,4)).join(),D.counts.length,Object.keys(D.stockCount).length,Object.keys(D.resolved).length,D.entries.length,D.exports.length,D.dry.map(x=>x.id),Object.keys(D.sortv).length,Object.keys(D.secs).length,Object.keys(D.slots).length,D.photos.length,D.entries.map(e=>e.id).slice(-5)]);
  const busy=document.querySelector('.modal')||npTarget||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
  if(sig!==lastSig&&!busy){lastSig=sig;render()}else lastSig=sig}
