@@ -12,7 +12,16 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-webpush.setVapidDetails("https://app.tinylaundries.com", Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
+// keys are checked on each call, so a missing or mistyped secret gives a clear message instead of a crash
+function vapid(): string | null {
+  const pub = (Deno.env.get("VAPID_PUBLIC_KEY") || "").trim(), priv = (Deno.env.get("VAPID_PRIVATE_KEY") || "").trim();
+  if (!pub) return "secret VAPID_PUBLIC_KEY is missing";
+  if (!priv) return "secret VAPID_PRIVATE_KEY is missing";
+  if (pub.length !== 87) return `VAPID_PUBLIC_KEY should be 87 characters, it is ${pub.length}`;
+  if (priv.length !== 43) return `VAPID_PRIVATE_KEY should be 43 characters, it is ${priv.length}`;
+  try { webpush.setVapidDetails("https://app.tinylaundries.com", pub, priv); return null; }
+  catch (e) { return "VAPID keys rejected: " + String((e as Error).message || e); }
+}
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -87,6 +96,8 @@ async function alerts() {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   sent = gone = failed = 0;
+  const bad = vapid();
+  if (bad) return reply({ sent, gone, failed, errors: [bad] }, 500);
   const errors: string[] = [];
   for (const f of [alerts, dryers]) { try { await f(); } catch (e) { errors.push(f.name + ": " + String((e as Error).message || e)); } }
   return reply({ sent, gone, failed, errors }, errors.length ? 500 : 200);
