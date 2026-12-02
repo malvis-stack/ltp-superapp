@@ -30,10 +30,20 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 
 | # | Function | What is wrong |
 |---|---|---|
-| B1 | **DO reader cross-check for SKU-count clients** (Coliwoo, Imperial, Alma, Ingle…) | The DO reader compares each DO with the **LaundryTrack Pro** sheets ("2nd December 2026", outlets across the top). It never reads the app's SKU COUNT sheets. Once LaundryTrack Pro stops, these clients get **no MISMATCH alerts**. Already today Alma shows "NO CROSS-CHECK — no ALMA column" on LaundryTrack. |
-| B2 | **Production entries and checklists → Drive** | Import, sorting, wash, dry, attires, packing, export, gas, checklists and water levels stay in the database only. The app's own "Where everything is stored" page promises Daily Tracker / Daily Task sheets; the Drive Sync script does not write them. |
-| B3 | **New client / outlet / SKU item in Settings** | Not passed to the DO reader's control sheet (DO OCR CONTROL: CLIENTS, OUTLETS, ITEMS, SYNONYMS) and no Drive folder is created. These still have to be added there by hand (e.g. Yellow Blanket was). The "done by itself" list shown after adding a client is not carried out. |
-| B4 | **Settings → DO OCR** (confidence %, synonyms, Drive copy) | Saved in the app but the DO reader never reads them; it uses its own control sheet. |
+| B1 ✅ fixed 2 Dec | **DO reader cross-check for SKU-count clients** (Coliwoo, Imperial, Alma, Ingle…) | The DO reader compares each DO with the **LaundryTrack Pro** sheets ("2nd December 2026", outlets across the top). It never reads the app's SKU COUNT sheets. Once LaundryTrack Pro stops, these clients get **no MISMATCH alerts**. Already today Alma shows "NO CROSS-CHECK — no ALMA column" on LaundryTrack. |
+| B2 ✅ fixed 2 Dec | **Production entries and checklists → Drive** | Import, sorting, wash, dry, attires, packing, export, gas, checklists and water levels stay in the database only. The app's own "Where everything is stored" page promises Daily Tracker / Daily Task sheets; the Drive Sync script does not write them. |
+| B3 ✅ fixed 2 Dec | **New client / outlet / SKU item in Settings** | Not passed to the DO reader's control sheet (DO OCR CONTROL: CLIENTS, OUTLETS, ITEMS, SYNONYMS) and no Drive folder is created. These still have to be added there by hand (e.g. Yellow Blanket was). The "done by itself" list shown after adding a client is not carried out. |
+| B4 ✅ fixed 2 Dec | **Settings → DO OCR** (confidence %, synonyms, Drive copy) | Saved in the app but the DO reader never reads them; it uses its own control sheet. |
+
+### How B was fixed (needs the steps in do-reader/EDITS.md and the new drive-sync/Code.gs)
+- **B1:** the Drive Sync copies every SKU count into DO OCR CONTROL / `_APP_SKU`, keyed by the DO reader's own client + outlet.
+  - The DO reader (`FromApp.gs`) compares Type B DOs with that first, and with LaundryTrack Pro only when the app has no count.
+- **B2:** Production tracker / Daily Tracker / Mon YYYY gets two workbooks:
+  - `PRODUCTION — MMM YYYY`: one tab per department, plus dryer loads and export lorries;
+  - `CHECKLISTS — MMM YYYY`: one tab per department.
+- **B3:** clients, outlets and items added in the app are queued in DO OCR CONTROL / `FROM APP`. The DO reader carries them out on its next run; new item columns go in first, through additems.gs.
+- **B4:** app synonyms and the confidence threshold are written to SYNONYMS / SETTINGS. The "Drive copy" switch was removed, because DO photos must always reach Drive.
+- **Also fixed:** Coliwoo ORCHARD DO photos were being filed in **Evolve's** Orchard folder (outlet matched without checking the client).
 
 ## C · Leftover prototype features (shown but not working)
 
