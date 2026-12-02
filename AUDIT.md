@@ -57,8 +57,15 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 
 | # | Function | What is wrong |
 |---|---|---|
-| C1 | **Reports**: Day / Week / Month | Past days are never loaded, so only today shows. |
-| C2 | **Reports**: Email every Monday | Shows "Prototype" message; no email is sent. |
-| C3 | **Gas emergency button** | Shows the steps only; does not alert supervisors' phones or log the time. |
-| C4 | **Dryer alarm** | Rings only while the app is open on that phone; no push notification when closed. |
-| C5 | **Settings → Storage & clean-up** (Superadmin) | Storage figures are made up; "Clear photos" only clears the copy on that phone; "Copy to Google Drive · LTP / Archive" and "Delete for good" do nothing on the server. |
+| C1 ✅ fixed 2 Dec | **Reports**: Day / Week / Month | Past days are never loaded, so only today shows. |
+| C2 ✅ fixed 2 Dec (needs 012 + Drive Sync re-paste) | **Reports**: Email every Monday | Shows "Prototype" message; no email is sent. |
+| C3 ✅ fixed 2 Dec (needs 012 + push function) | **Gas emergency button** | Shows the steps only; does not alert supervisors' phones or log the time. |
+| C4 ✅ fixed 2 Dec (needs 012 + push function) | **Dryer alarm** | Rings only while the app is open on that phone; no push notification when closed. |
+| C5 ✅ fixed 2 Dec (needs 012) | **Settings → Storage & clean-up** (Superadmin) | Storage figures are made up; "Clear photos" only clears the copy on that phone; "Copy to Google Drive · LTP / Archive" and "Delete for good" do nothing on the server. |
+
+### Round 3 · 2 Dec (found while fixing C)
+- Lists over 1000 rows were silently cut (Supabase limit): SKU counts (62 days) would have lost the **newest** days after ~5 weeks. All long lists now load in pages. ✅
+- Reports "Day" would have shown 30 days once history loaded; today's DO mismatches counted all 14 days. ✅
+- Dryer pop-up used `new Notification()`, which Android Chrome does not allow; now goes through the service worker. ✅
+- An expired login token made the outbox drop an entry as "bad"; it now waits and retries. ✅
+- Still to do: INGLE items check against DO OCR CONTROL; rest of the full function-by-function pass.
