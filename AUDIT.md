@@ -1,0 +1,46 @@
+# App audit · 2 Dec 2026
+
+Checked: all 129 buttons/actions in the app, what each one saves, what other phones load back, what the Drive Sync script copies to Google, and what has actually arrived in both shared drives.
+
+## Working and confirmed
+
+| Function | Saves to database | Reaches Google |
+|---|---|---|
+| Login, PINs, staff admin, roles | ✓ | n/a |
+| Import, Sorting (incl. unusual photos), Wash, Dry (start + complete), Attires, Gas, Packing, Export | ✓ | ✗ (see B2) |
+| Checklists, timed checks, water level | ✓ | ✗ (see B2) |
+| All photos (tasks, packing, sorting, import, problems) | ✓ | ✓ Production tracker / Daily Tracker / Photos |
+| DO upload | ✓ | ✓ the DO reader's factory folders; **round trip confirmed**: Alma House DO 001027 (2 Dec) was read, REVIEW at 95% |
+| SKU count | ✓ | ✓ SKU COUNT sheets in SG client - Data entry (Imperial sheets seen) |
+| Clarins bag count | ✓ | ✓ BAG COUNT — Clarins — ION |
+| Stock take | ✓ | ✓ STOCK TAKE sheet |
+| DO cross-check: resolve | ✓ | n/a |
+| ⚑ Report a problem, Settings → Problems | ✓ | n/a |
+| Settings (all tabs) | ✓ since today's fix | n/a |
+
+## A · Broken or fake: fix before / during the trial
+
+| # | Function | What is wrong |
+|---|---|---|
+| A1 ✅ fixed 2 Dec | **Work schedule: upload** | An Excel file is **not read**: the app silently publishes the built-in *sample* schedule instead. A CSV is read, but nothing is saved to the database, so no other phone sees it and it is gone on reload. |
+| A2 ✅ fixed 2 Dec | **Roster builder** | Its setup is kept only in the browser it was used on (not shared between managers), and "Publish to app + Google Sheets" neither saves to the app's Work schedule nor writes to 16. WORK SCHEDULE in Drive. |
+| A3 ✅ fixed 2 Dec | **Manuals: upload a new manual file** | Only the file *name* is kept; the PDF/Word/video itself is never uploaded, so staff open an empty manual. (Editing existing manuals works.) |
+
+## B · Not connected to Google: fix before LaundryTrack Pro is switched off (Mon 14 Dec)
+
+| # | Function | What is wrong |
+|---|---|---|
+| B1 | **DO reader cross-check for SKU-count clients** (Coliwoo, Imperial, Alma, Ingle…) | The DO reader compares each DO with the **LaundryTrack Pro** sheets ("2nd December 2026", outlets across the top). It never reads the app's SKU COUNT sheets. Once LaundryTrack Pro stops, these clients get **no MISMATCH alerts**. Already today Alma shows "NO CROSS-CHECK — no ALMA column" on LaundryTrack. |
+| B2 | **Production entries and checklists → Drive** | Import, sorting, wash, dry, attires, packing, export, gas, checklists and water levels stay in the database only. The app's own "Where everything is stored" page promises Daily Tracker / Daily Task sheets; the Drive Sync script does not write them. |
+| B3 | **New client / outlet / SKU item in Settings** | Not passed to the DO reader's control sheet (DO OCR CONTROL: CLIENTS, OUTLETS, ITEMS, SYNONYMS) and no Drive folder is created. These still have to be added there by hand (e.g. Yellow Blanket was). The "done by itself" list shown after adding a client is not carried out. |
+| B4 | **Settings → DO OCR** (confidence %, synonyms, Drive copy) | Saved in the app but the DO reader never reads them; it uses its own control sheet. |
+
+## C · Leftover prototype features (shown but not working)
+
+| # | Function | What is wrong |
+|---|---|---|
+| C1 | **Reports**: Day / Week / Month | Past days are never loaded, so only today shows. |
+| C2 | **Reports**: Email every Monday | Shows "Prototype" message; no email is sent. |
+| C3 | **Gas emergency button** | Shows the steps only; does not alert supervisors' phones or log the time. |
+| C4 | **Dryer alarm** | Rings only while the app is open on that phone; no push notification when closed. |
+| C5 | **Settings → Storage & clean-up** (Superadmin) | Storage figures are made up; "Clear photos" only clears the copy on that phone; "Copy to Google Drive · LTP / Archive" and "Delete for good" do nothing on the server. |

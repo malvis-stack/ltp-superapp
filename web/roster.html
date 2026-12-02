@@ -237,24 +237,23 @@ html,body{margin:0}
 
 <script>
 /* LTP app shim: replaces the Apps Script backend (google.script.run) while the Roster Builder runs inside the app.
-   Setup is shared through the app's storage; "Save to Google Sheets" publishes the month to the app's Work schedule
-   (the real app also writes the same tab to 16. WORK SCHEDULE in Drive). */
+   The setup is shared through the app's database (parent.LTP_ROSTER → roster_setup), so every roster user sees the same staff,
+   rules and leave. "Save to Google Sheets" publishes the month to the app's Work schedule and queues the same tab for
+   16. WORK SCHEDULE in Drive (the LTP Drive Sync script writes it within a minute). */
 (function(){
-  const K='ltp-roster-v1', q=new URLSearchParams(location.search), user=(q.get('u')||'').toUpperCase();
-  const now=()=>new Date().toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
-  const load=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return {}}};
+  const q=new URLSearchParams(location.search), user=(q.get('u')||'').toUpperCase();
+  const host=()=>{const h=parent&&parent.LTP_ROSTER;if(!h)throw new Error('Open the Roster builder from inside the LTP app.');return h};
+  const M=['January','February','March','April','May','June','July','August','September','October','November','December'];
   const api={
-    loadSetup(){const m=load();return {user,data:m.data||null,version:m.version||0,updatedAt:m.updatedAt||'',updatedBy:m.updatedBy||''}},
-    getVersion(){const m=load();return {version:m.version||0,updatedAt:m.updatedAt||'',updatedBy:m.updatedBy||''}},
-    saveSetup(json,base){const m=load();if(base!=null&&(m.version||0)!==base){const r=api.loadSetup();r.conflict=true;return r}
-      const n={data:json,version:(m.version||0)+1,updatedAt:now(),updatedBy:user};localStorage.setItem(K,JSON.stringify(n));return {version:n.version,updatedAt:n.updatedAt,updatedBy:n.updatedBy}},
-    saveSchedule(p){const M=['January','February','March','April','May','June','July','August','September','October','November','December'];
-      const file='Work Schedule — '+M[p.month-1]+' '+p.year;
-      try{parent.postMessage({type:'roster-publish',payload:p,by:user},location.origin)}catch(e){}
+    loadSetup:()=>host().load(),
+    getVersion:()=>host().version(),
+    saveSetup:(json,base)=>host().save(json,base),
+    saveSchedule(p){const file='Work Schedule — '+M[p.month-1]+' '+p.year;
+      parent.postMessage({type:'roster-publish',payload:p,by:user},location.origin);
       return {url:'javascript:void(0)',file,tab:p.tabName,folder:p.year+'-'+String(p.month).padStart(2,'0')+' '+M[p.month-1].toUpperCase()}}
   };
   function runner(ok,fail){const r={withSuccessHandler:f=>runner(f,fail),withFailureHandler:f=>runner(ok,f)};
-    Object.keys(api).forEach(k=>r[k]=(...a)=>setTimeout(()=>{try{const v=api[k](...a);ok&&ok(v)}catch(e){fail?fail(e):console.error(e)}},30));return r}
+    Object.keys(api).forEach(k=>r[k]=(...a)=>setTimeout(()=>{Promise.resolve().then(()=>api[k](...a)).then(v=>{ok&&ok(v)},e=>{fail?fail(e):console.error(e)})},30));return r}
   window.google={script:{run:runner()}};
 })();
 </script>

@@ -506,7 +506,7 @@ async function loadAll(){
  D.docs=mn.map(m=>m.doc);
  D.i18n=Object.fromEntries(i18.map(r=>[r.en,r.my]));
  const nm=id=>(D.staff.find(x=>x.id===id)||{}).name||'';
- D.ws=ws.map(w=>({week:w.week,team:w.team,groups:w.groups,src:w.src||'',by:nm(w.by),at:String(w.updated_at||'').slice(0,16).replace('T',' ')}));
+ D.ws=ws.map(w=>({week:w.week,team:w.team,groups:w.groups,src:w.src||'',photo:w.photo_id?'ph:'+w.photo_id:undefined,by:nm(w.by),at:String(w.updated_at||'').slice(0,16).replace('T',' ')}));
  READY=true;CSNAP=csnap();
 }
 let tab='home',dept='imp';
@@ -921,13 +921,22 @@ function workSched(){
  ${zoomV()}`;
 }
 function wsCSV(t){const rows=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'&&t[i+1]==='"'){c+='"';i++}else if(ch==='"')q=false;else c+=ch}else if(ch==='"')q=true;else if(ch===','){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);rows.push(r);r=[];c=''}else c+=ch}if(c||r.length){r.push(c);rows.push(r)}return rows}
+function wsPut(e){const ph=e.photo&&String(e.photo).startsWith('ph:')?String(e.photo).slice(3):null;
+ sb({op:'upsert',t:'work_schedules',on:'week,team',row:{week:e.week,team:e.team,groups:e.groups||[],src:e.src||null,photo_id:ph,by:me.id,updated_at:new Date().toISOString()}})}
 function wsSave(groups,src,photo){const week=wsMon(U.wsu_w||wsMon(addDays(TD,7))),team=U.wsu_t||'factory';const old=D.ws.find(x=>x.week===week&&x.team===team);
  const e={week,team,groups:groups||(old?old.groups:[]),by:me.name,at:TD.split('-').reverse().join('/')+' '+hhmm(),src:groups?src:(old?old.src:src),photo:photo||(old&&old.photo)};
- D.ws=D.ws.filter(x=>x!==old);D.ws.push(e);U.ws_w=week;U.ws_t=team;save();toast((team==='factory'?'Factory':'Logistics')+' schedule saved for week of '+week.split('-').reverse().slice(0,2).join('/'));render()}
-function wsRead(f){if(!/\.csv$/i.test(f.name)){toast('Prototype reads CSV. The real app reads Excel too: using the sample for now');const s=WS_SAMPLE.find(x=>x.team===(U.wsu_t||'factory'));wsSave(JSON.parse(JSON.stringify(s.groups)),'Excel');return}
- const rd=new FileReader();rd.onload=()=>{const rows=wsCSV(String(rd.result)).filter(r=>r.some(x=>x.trim()));const h=rows.findIndex(r=>/name/i.test(r.join(' ')));const body=rows.slice(h+1);const groups=[];let g=null;
+ D.ws=D.ws.filter(x=>x!==old);D.ws.push(e);wsPut(e);U.ws_w=week;U.ws_t=team;toast((team==='factory'?'Factory':'Logistics')+' schedule saved for week of '+week.split('-').reverse().slice(0,2).join('/'));render()}
+function wsParse(all,src){const rows=all.map(r=>r.map(x=>String(x??'').trim())).filter(r=>r.some(x=>x));const h=rows.findIndex(r=>/name/i.test(r.join(' ')));const body=rows.slice(h+1);const groups=[];let g=null;
   body.forEach(r=>{const dep=(r[0]||'').trim(),name=(r[1]||'').trim();if(dep&&(!g||g.g!==dep)){g={g:dep,rows:[]};groups.push(g)}if(!name)return;if(!g){g={g:'STAFF',rows:[]};groups.push(g)}g.rows.push([name,...Array.from({length:7},(_,i)=>(r[i+2]||'').trim())])});
-  if(!groups.some(x=>x.rows.length)){toast('No names found. Check the sheet layout below.');return}wsSave(groups,'CSV')};rd.readAsText(f)}
+  if(!groups.some(x=>x.rows.length)){toast(L1('No names found. Check the sheet layout below.','အမည်များ မတွေ့ပါ။ အောက်ပါ ဇယားပုံစံကို စစ်ပါ။'));return}wsSave(groups.filter(x=>x.rows.length),src)}
+let XLSXP=null;const xlsxLib=()=>XLSXP=XLSXP||new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const sc=document.createElement('script');sc.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>{XLSXP=null;no(new Error('offline'))};document.head.appendChild(sc)});
+async function wsRead(f){
+ if(/\.csv$/i.test(f.name)){const rd=new FileReader();rd.onload=()=>wsParse(wsCSV(String(rd.result)),'CSV');rd.readAsText(f);return}
+ if(!/\.xlsx?$/i.test(f.name)){toast(L1('Choose an Excel (.xlsx) or CSV file','Excel (.xlsx) သို့မဟုတ် CSV ဖိုင် ရွေးပါ'));return}
+ toast(L1('Reading the Excel file…','Excel ဖိုင်ကို ဖတ်နေသည်…'));
+ try{const X=await xlsxLib();const wb=X.read(await f.arrayBuffer(),{type:'array'});const nm=wb.SheetNames.find(n=>/work|schedule|roster/i.test(n))||wb.SheetNames[0];
+  wsParse(X.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:false,defval:''}),'Excel')}
+ catch(e){toast(L1('Could not read that Excel file. Check the internet, or save it as CSV and try again.','Excel ဖိုင်ကို ဖတ်မရပါ။ အင်တာနက် စစ်ပါ၊ သို့မဟုတ် CSV အဖြစ် သိမ်းပြီး ထပ်ကြိုးစားပါ။'))}}
 
 /* ================= roster builder: HR's Factory Roster Builder, hosted in the app =================
    roster.html is the same generator HR uses today (staff, shifts, off-day rules, cover, leave, breaks).
@@ -936,7 +945,19 @@ function rosterView(){const u=encodeURIComponent(me.name);
  return `<div class="top"><div><h1>Roster builder</h1><p class="sub">Generate the factory off days and break times. Tap <b>Publish to app + Google Sheets</b> and staff see it under Work schedule straight away.</p></div></div>
  <p class="note" style="margin-top:0"><span>Only these people can open it:</span> <span class="notr">${esc((D.cfg.rosterUsers||[]).join(', '))}</span> <span>and the Superadmin. Change the list in Settings → Staff.</span></p>
  <iframe class="rosterf" src="roster.html?u=${u}" title="Roster builder"></iframe>`}
-function rosterPublish(p,by){if(!p||!/work/i.test(p.tabName||'')){toast('Break times saved');return}
+/* the Roster builder (roster.html, same origin) reads and saves its shared setup through these */
+const fmtTs=t=>t?new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
+window.LTP_ROSTER={
+ async load(){const r=await SB.from('roster_setup').select('*').eq('id',1).maybeSingle();if(r.error)throw r.error;
+  if(!r.data){let m={};try{m=JSON.parse(localStorage.getItem('ltp-roster-v1'))||{}}catch(e){}return {user:me.name,data:m.data||null,version:0,updatedAt:'',updatedBy:''}}   // first time: start from this browser's old copy
+  return {user:me.name,data:JSON.stringify(r.data.data),version:r.data.version,updatedAt:fmtTs(r.data.updated_at),updatedBy:nmOf(r.data.updated_by)}},
+ async version(){const r=await SB.from('roster_setup').select('version,updated_at,updated_by').eq('id',1).maybeSingle();if(r.error)throw r.error;const x=r.data||{};return {version:x.version||0,updatedAt:fmtTs(x.updated_at),updatedBy:nmOf(x.updated_by)}},
+ async save(json,base){const c=await SB.from('roster_setup').select('version').eq('id',1).maybeSingle();if(c.error)throw c.error;const v=c.data?c.data.version:0;
+  if(base!=null&&v!==base){const r=await window.LTP_ROSTER.load();r.conflict=true;return r}
+  const row={id:1,data:JSON.parse(json),version:v+1,updated_by:me.id,updated_at:new Date().toISOString()};const w=await SB.from('roster_setup').upsert(row);if(w.error)throw w.error;
+  return {version:v+1,updatedAt:fmtTs(row.updated_at),updatedBy:me.name}}};
+function rosterPublish(p,by){if(!p)return;sb({op:'insert',t:'schedule_exports',row:{id:uid(),payload:p}});
+ if(!/work/i.test(p.tabName||'')){toast(L1('Break times saved · copying to Google Sheets','အနားယူချိန်များ သိမ်းပြီး · Google Sheets သို့ ကူးနေသည်'));return}
  const rows=p.rows||[],h=p.headerRows||4,dates=rows[3]||[],y=+p.year,m=+p.month;
  const iso=c=>{const [d,mo]=String(c||'').split('/').map(Number);if(!d||!mo)return null;let yy=y;if(m===1&&mo===12)yy--;if(m===12&&mo===1)yy++;return yy+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
  const cols=[];for(let c=2;c<dates.length;c++){const d=iso(dates[c]);if(d)cols.push([c,d])}
@@ -944,8 +965,8 @@ function rosterPublish(p,by){if(!p||!/work/i.test(p.tabName||'')){toast('Break t
  const body=[];let dep='';for(let i=h;i<rows.length;i++){const r=rows[i]||[];if(!r.length||r.every(x=>!String(x).trim())){continue}if(!String(r[1]||'').trim()||/^No\. of staff|on duty$/i.test(r[1])||/^(RULE CHECK|RULES)$/.test(r[0]))break;if(String(r[0]).trim())dep=String(r[0]).trim();body.push([dep,r])}
  const deps=[...new Set(body.map(b=>b[0]))];let n=0;
  Object.entries(weeks).forEach(([w,cs])=>{const days=wsDays(w);const groups=deps.map(g=>({g,rows:body.filter(b=>b[0]===g).map(([,r])=>[r[1],...days.map(d=>{const x=cs.find(c=>c[1]===d);return x?String(r[x[0]]||''):''})])}));
-  D.ws=D.ws.filter(x=>!(x.week===w&&x.team==='factory'));D.ws.push({week:w,team:'factory',groups,by:by||me.name,at:TD.split('-').reverse().join('/')+' '+hhmm(),src:'Roster builder'});n++});
- save();toast(n+' week'+(n===1?'':'s')+' published to Work schedule')}
+  D.ws=D.ws.filter(x=>!(x.week===w&&x.team==='factory'));const e={week:w,team:'factory',groups,by:by||me.name,at:TD.split('-').reverse().join('/')+' '+hhmm(),src:'Roster builder'};D.ws.push(e);wsPut(e);n++});
+ toast(n+' week'+(n===1?'':'s')+' published to Work schedule · copying to Google Sheets')}
 window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='roster-publish')return;if(!can('R'))return;rosterPublish(e.data.payload,e.data.by)});
 /* ================= manuals ================= */
 /* A manual can hold: pictures at the top (hero), numbered steps (with or without photos), a table, a note and full-page pictures.
@@ -985,7 +1006,7 @@ function docView(od,list){
  ${docSteps(od)}${od.table?docTable(od.table):''}
  ${od.note||od.notemy?`<p class="note">${L2(od.note,od.notemy)}</p>`:''}
  ${(od.pics||[]).map(p=>`<figure class="mpic"><figcaption>${L2(p.t,p.tmy)}</figcaption><img src="${esc(isrc(p.img))}" alt="" loading="lazy" data-a="zoom" data-v="${esc(p.img)}"></figure>`).join('')}
- ${empty?'<p class="note">(Sample. In the real app this opens the uploaded PDF, Word file or video.)</p>':''}
+ ${od.path?`<button class="btn full" style="margin-top:12px" data-a="docfile" data-v="${esc(od.code)}">📄 <span>Open</span> <span class="notr">${esc(od.file||'file')}</span></button>`:empty?'<p class="note">This manual has no steps yet.</p>':''}
  ${nx?`<button class="btn ghost sm" data-a="opendoc" data-v="${esc(nx.code)}" style="margin-top:14px">Next: <span class="notr">${esc(docT(nx))}</span></button>`:''}</section>${zoomV()}`;
 }
 function docEdit(d){
@@ -1136,7 +1157,7 @@ function settings(){
   ${gone.length?`<div class="lbl">Former staff (${gone.length})</div>${gone.map(([s,i])=>`<div class="card2" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span><b class="notr">${esc(s.name)}</b><br><small style="color:var(--mute)">Left ${nice(s.left)}</small></span>${can(3)&&canRole(s.role,s)?`<button class="mini" data-a="restore" data-v="${i}">Restore</button>`:''}</div>`).join('')}<p class="note">They cannot log in. Restoring gives them a new start PIN.</p>`:''}
   <div class="lbl">Who can do what</div>${accessTable()}`}
  if(t==='Manuals')body=`<p class="sub" style="margin-top:0">Upload a new instruction when a client comes on board or a process changes. Staff see it under Manuals straight away.</p><div class="lbl">Show it under</div>${pick1('mu_g',['All',...D.depts.map(d=>d.name),'DO upload','SKU count',...D.clients.map(c=>c.name)])}<div class="lbl">Type</div>${pick1('mu_k',['SOP','Work instruction','Safety','Handbook','Client onboarding'])}
-  <input class="tin" style="margin-top:12px" placeholder="Title, e.g. New client: Ingle — packing" data-t="mu_t" value="${esc(U.mu_t||'')}"><button class="ph" style="width:100%;margin-top:8px" data-a="docpick">📎 ${esc(U.mu_f||'Choose PDF, Word, image or video')}</button><button class="btn full" data-a="docadd" ${U.mu_t&&U.mu_f&&U.mu_g&&U.mu_k?'':'disabled'}>Upload manual</button>
+  <input class="tin" style="margin-top:12px" placeholder="Title, e.g. New client: Ingle — packing" data-t="mu_t" value="${esc(U.mu_t||'')}"><button class="ph" style="width:100%;margin-top:8px" data-a="docpick">📎 ${esc(U.mu_f||'Choose PDF, Word, image or video')}</button><button class="btn full" data-a="docadd" ${U.mu_t&&U.mu_f&&U.mu_g&&U.mu_k&&!U.mu_busy?'':'disabled'}>${U.mu_busy?'Uploading…':'Upload manual'}</button>
   <div class="lbl">Current manuals</div>${D.docs.map((d,i)=>`<div class="card2" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span><b>${esc(d.title)}</b><br><small style="color:var(--mute)">${esc(d.dept)} · ${esc(d.kind)} · ${esc(d.ver)}</small></span><button class="mini" data-a="docdel" data-v="${i}">Remove</button></div>`).join('')}`;
  if(t==='Storage & clean-up'){const BL=pgBlocks();const live=BL.filter(b=>b.st!=='cleared');const tp=live.reduce((a,b)=>a+b.gb,0);const doGb=pgDoGb();const used=tp+doGb;const nx=BL.find(b=>b.st==='keep');
   body=`<p class="sub" style="margin-top:0">Admin only. Every photo is saved in the app and copied to Google Drive. Every 2 weeks, clear the older task and packing photos from the app. The last 14 days always stay. DO photos are never cleared here.</p>
@@ -1252,7 +1273,7 @@ fileIn.onchange=async()=>{let fs=[...fileIn.files];fileIn.value='';const key=pho
  let cut=false;if(fs.length>cap){cut=true;toast(cap>0?'Only '+cap+' more photo'+(cap>1?'s':'')+' can be added here':'This spot is full');fs=fs.slice(0,Math.max(0,cap))}if(!fs.length){if(key==='slotm')openModal('slotph');return}
  for(const f of fs){const id=crypto.randomUUID();const data=await shrink(f);if(!data)continue;putPh(id,data);PMETA[id]={id,kind:'task',label:L1('Not saved yet','မသိမ်းရသေး'),what:'',date:TD,at:hhmm(),by:me?me.name:''};(PEND[key]=PEND[key]||[]).push({id,taken:new Date(f.lastModified||Date.now()).toTimeString().slice(0,5)})}
  if(key==='rp_ph'){openModal('report');return}
- if(key==='ws_ph'){const ids=(PEND[key]||[]).splice(0).map(x=>'ph:'+x.id);if(ids.length)wsSave(null,'Photo',ids[0]);return}
+ if(key==='ws_ph'){const ids=commit('ws_ph',{kind:'task',dept:null,label:'Work schedule',what:'Work schedule · '+((U.wsu_t||'factory')==='factory'?'Factory':'Logistics')+' · week of '+wsMon(U.wsu_w||wsMon(addDays(TD,7))),sub:'Work schedule'});if(ids.length)wsSave(null,'Photo','ph:'+ids[0]);return}
  if(key.startsWith('man|')){const ids=(PEND[key]||[]).splice(0).map(x=>'ph:'+x.id);if(U.dd&&ids.length){const p=key.slice(4).split('.');const last=p.pop();const o=p.reduce((a,x)=>a[x],U.dd);if(last==='pics')(o.pics=o.pics||[]).push(...ids.map(i=>({img:i,t:'',tmy:''})));else(o[last]=o[last]||[]).push(...ids);toast(ids.length+' photo'+(ids.length>1?'s':'')+' added')}render();return}
  if(key==='do_ph_n'){const c=cl(U.do_c);const ss=c.sessions.filter(s=>s!=='3RD'||D.cfg.thirdOutlets.includes(U.do_o)).length?U.do_s:'';U.do_ph=[...(U.do_ph||[]),...fs.map(()=>doFile(c.key,U.do_o,U.do_d,ss))];toast(fs.length+' DO photo'+(fs.length>1?'s':'')+' added');}
  else if(key==='slotm'){openModal('slotph');return}
@@ -1261,7 +1282,7 @@ fileIn.onchange=async()=>{let fs=[...fileIn.files];fileIn.value='';const key=pho
 /* Camera = opens the rear camera straight away (one shot per tap, tap again for the next).
    Album = gallery picker where several photos can be selected at once. */
 function takePhotos(key,src){photoKey=key;if(src==='alb'){fileIn.removeAttribute('capture');fileIn.multiple=true}else{fileIn.setAttribute('capture','environment');fileIn.multiple=false}fileIn.click()}
-docIn.onchange=()=>{const f=docIn.files[0];docIn.value='';if(f){U.mu_f=f.name;render()}};
+let MU_FILE=null;docIn.onchange=()=>{const f=docIn.files[0];docIn.value='';if(!f)return;if(f.size>50*1024*1024){toast(L1('That file is over 50 MB. Make it smaller or upload it to Drive and paste the link in a step.','ဖိုင်သည် 50 MB ထက် ကြီးသည်။'));return}MU_FILE=f;U.mu_f=f.name;render()};
 
 const A={
  login(v){me=D.staff.find(s=>s.id===v)||null;tab='home';render(false)},
@@ -1403,7 +1424,14 @@ const A={
  restore(i){const x=D.staff[i];const p=startPin();staffCall({action:'update',id:x.id,active:true},null,()=>staffCall({action:'reset_pin',id:x.id,pin:p},null,()=>showPin(x.name,p)))},
  newstaff(){const inp=root.querySelector('[data-ladd="newstaff"]');const n=inp.value.trim().replace(/\s+/g,' ').toUpperCase();if(!n)return;if(D.staff.some(x=>x.name===n)){toast(n+' is already on the list');return}const p=startPin();staffCall({action:'add',name:n,role:'Staff',pin:p},null,()=>showPin(n,p))},
  docpick(){docIn.click()},
- docadd(){D.docs.unshift({code:'NEW-'+(D.docs.length+1),title:U.mu_t,dept:U.mu_g,kind:U.mu_k,ver:'v1 · '+nice(TD),file:U.mu_f});clr('mu_');save();toast('Manual uploaded · staff can open it now');render()},
+ async docadd(){const f=MU_FILE;if(!f){toast('Choose the file again');return}if(U.mu_busy)return;U.mu_busy=1;render();toast(L1('Uploading '+f.name+'…',f.name+' တင်နေသည်…'));
+  const id=uid(),ext=(f.name.match(/\.[a-z0-9]{1,5}$/i)||[''])[0].toLowerCase(),path='manuals/'+id+ext;
+  const up=await SB.storage.from('photos').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});U.mu_busy=0;
+  if(up.error){toast(L1('Upload failed. Check the internet and try again.','တင်၍ မရပါ။ အင်တာနက် စစ်ပြီး ထပ်ကြိုးစားပါ။'));render();return}
+  let code='NEW-'+(D.docs.length+1);while(D.docs.some(d=>d.code===code))code+='X';
+  D.docs.unshift({code,title:U.mu_t,dept:U.mu_g,kind:U.mu_k,ver:'v1 · '+nice(TD),file:f.name,path,mime:f.type||''});MU_FILE=null;clr('mu_');save();toast('Manual uploaded · staff can open it now');render()},
+ async docfile(v){const d=D.docs.find(x=>x.code===v);if(!d||!d.path)return;const w=window.open('','_blank');const r=await SB.storage.from('photos').createSignedUrl(d.path,3600);
+  if(r.error||!r.data){if(w)w.close();toast(L1('Could not open the file. Check the internet.','ဖိုင်ကို ဖွင့်မရပါ။'));return}if(w)w.location=r.data.signedUrl;else location.href=r.data.signedUrl},
  docdel(i){D.docs.splice(+i,1);save();render()}
 };
 root.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f){e.preventDefault();f(el.dataset.v,el.dataset.k)}});
@@ -1597,7 +1625,7 @@ async function loadRecent(){
 }
 let lastSig='',ticks=0;
 async function refresh(){if(!me||document.hidden)return;try{await loadToday();if(++ticks%3===0||OUT.some(o=>/dos|sku|stock|resol/.test(o.t||'')))await loadRecent();
-  if(ticks%3===0&&tab!=='set'&&!U.dd&&!OUT.some(o=>CTABLES.includes(o.t))){const before=JSON.stringify(CSNAP);await loadAll();me=D.staff.find(x=>x.id===me.id)||me;if(JSON.stringify(CSNAP)!==before)render()}}catch(e){return}
+  if(ticks%3===0&&tab!=='set'&&!U.dd&&!OUT.some(o=>CTABLES.includes(o.t)||o.t==='work_schedules')){const before=JSON.stringify(CSNAP);await loadAll();me=D.staff.find(x=>x.id===me.id)||me;if(JSON.stringify(CSNAP)!==before)render()}}catch(e){return}
  const sig=JSON.stringify([D.dos.map(x=>x.state+x.id.slice(0,4)).join(),D.counts.length,Object.keys(D.stockCount).length,Object.keys(D.resolved).length,D.entries.length,D.exports.length,D.dry.map(x=>x.id),Object.keys(D.sortv).length,Object.keys(D.secs).length,Object.keys(D.slots).length,D.photos.length,D.entries.map(e=>e.id).slice(-5)]);
  const busy=document.querySelector('.modal')||npTarget||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
  if(sig!==lastSig&&!busy){lastSig=sig;render()}else lastSig=sig}

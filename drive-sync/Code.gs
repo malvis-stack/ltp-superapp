@@ -18,6 +18,7 @@ const OCR_CONTROL = '1rcnJXrU9Tq9qw0cvTmDiO-pZMdz0BnUkJzWq_AoHSxs';   // DO OCR 
 const DRIVE = {
   BILLING: '0AGV-ozDi64y5Uk9PVA',      // SG client - Data entry
   PRODUCTION: '0AIvetKl-gvc8Uk9PVA',   // Production tracker
+  PHSB: '0AGAmREBV8FIuUk9PVA',         // PHSB shared drive → 16. WORK SCHEDULE (Roster builder)
 };
 const TZ = 'Asia/Singapore';
 const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -39,9 +40,11 @@ function syncAll(full) {
   try {
     const sheetsDue = full === true || new Date().getMinutes() % 5 === 0;
     const photosWaiting = sb_('photos?select=id&drive_status=eq.pending&limit=1').length > 0;
-    if (!photosWaiting && !sheetsDue) return;
+    const schedWaiting = sb_('schedule_exports?select=id&drive_status=eq.pending&limit=1').length > 0;
+    if (!photosWaiting && !schedWaiting && !sheetsDue) return;
     const ctx = context_();
     if (photosWaiting) syncPhotos_(ctx);
+    if (schedWaiting) syncSchedules_(ctx);
     if (sheetsDue) { syncSku_(ctx); syncBags_(ctx); syncStock_(ctx); syncDoResults_(ctx); }
   } finally { lock.releaseLock(); }
 }
@@ -85,6 +88,45 @@ function syncPhotos_(ctx) {
     } catch (e) {
       console.error('photo ' + p.id + ': ' + e);
       if (/404|not found|Object not found/i.test(String(e))) sbPatch_('photos?id=eq.' + p.id, { drive_status: 'failed' });
+    }
+  });
+}
+
+/* ---------- Roster builder → PHSB / 16. WORK SCHEDULE / <yyyy-mm MONTH> / Work Schedule — <Month yyyy> ----------
+   Same workbook, tab and colours the Roster builder's own Apps Script used to write. */
+function syncSchedules_(ctx) {
+  const M = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  sb_('schedule_exports?select=*&drive_status=eq.pending&order=created_at.asc&limit=10').forEach(r => {
+    try {
+      const p = r.payload, y = String(p.year), m = Math.min(12, Math.max(1, +p.month || 1));
+      const month = folderPath_(DRIVE.PHSB, ['16. WORK SCHEDULE', y + '-' + ('0' + m).slice(-2) + ' ' + M[m - 1].toUpperCase()]);
+      const name = 'Work Schedule — ' + M[m - 1] + ' ' + y;
+      const it = month.getFilesByName(name);
+      const ss = it.hasNext() ? SpreadsheetApp.openById(it.next().getId()) : (() => { const n = SpreadsheetApp.create(name); DriveApp.getFileById(n.getId()).moveTo(month); return n; })();
+      const sh = ss.getSheetByName(p.tabName) || ss.insertSheet(p.tabName);
+      sh.clear(); sh.setFrozenRows(0); sh.setFrozenColumns(0);
+      const width = p.rows.reduce((a, row) => Math.max(a, row.length), 1);
+      const rows = p.rows.map(row => { const o = row.map(v => v === null || v === undefined ? '' : v); while (o.length < width) o.push(''); return o; });
+      if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+      if (sh.getMaxRows() < rows.length + 2) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 2 - sh.getMaxRows());
+      const range = sh.getRange(1, 1, rows.length, width);
+      range.setNumberFormat('@').setValues(rows).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle');
+      range.setBackgrounds(rows.map((row, i) => row.map(v => i < p.headerRows ? '#F0F7FF' : /^OFF/.test(String(v)) ? '#FCE8B2' : /^(AL|MC|RL|UL|EL)$/.test(String(v)) ? '#E7E0FA' : null)));
+      sh.getRange(1, 1).setFontSize(13).setFontWeight('bold').setFontColor('#1E3A5F');
+      if (p.headerRows > 1) sh.getRange(2, 1, p.headerRows - 1, width).setFontWeight('bold').setFontColor('#1E3A5F').setHorizontalAlignment('center');
+      if (p.boldCols) sh.getRange(p.headerRows + 1, 1, Math.max(1, rows.length - p.headerRows), p.boldCols).setFontWeight('bold');
+      if (p.centerFrom) sh.getRange(p.headerRows + 1, p.centerFrom, Math.max(1, rows.length - p.headerRows), width - p.centerFrom + 1).setHorizontalAlignment('center');
+      (p.colWidths || []).forEach((w, i) => { if (w) sh.setColumnWidth(i + 1, w); });
+      sh.setFrozenRows(p.headerRows || 1);
+      if (p.freezeCols) sh.setFrozenColumns(p.freezeCols);
+      const at = Utilities.formatDate(new Date(r.created_at), TZ, 'd MMM yyyy, h:mm a');
+      sh.getRange(rows.length + 2, 1).setValue('Saved ' + at + ' by ' + (ctx.staff[r.by] || 'LTP app')).setFontColor('#6B7A90').setFontStyle('italic');
+      const blank = ss.getSheetByName('Sheet1');
+      if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);
+      sbPatch_('schedule_exports?id=eq.' + r.id, { drive_status: 'saved', drive_url: ss.getUrl() + '#gid=' + sh.getSheetId() });
+    } catch (e) {
+      console.error('schedule ' + r.id + ': ' + e);
+      sbPatch_('schedule_exports?id=eq.' + r.id, { drive_status: 'failed' });
     }
   });
 }
