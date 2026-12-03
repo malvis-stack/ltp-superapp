@@ -75,3 +75,11 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Drive Sync could skip SKU counts after a backlog of 200+. ✅
 - INGLE: app and DO reader items match exactly. ✅ Alma synonym in place. ✅
 - HMLET was in the app but not in the DO reader. Decided: add it, via `addHmletToDoReader()` in the Drive Sync → FROM APP.
+
+## Problem reports, 3–4 Dec (p22)
+- Sorting redesign: one clear state per outlet, Undo, tap Flagged / Not checked / Verified to list all lorries. ✅
+- Sorting: an OK or FLAG is marked "check again" when Import changes its count; repeated imports of one outlet on a lorry are added up. ✅
+- "Not on import" outlets no longer offer "0 correct". ✅
+- Photo viewers show the whole photo on a computer; Settings → Problems photos open. ✅
+- Wash and Dry lists: "Show all". ✅
+- Undo by someone other than the first checker needs 013_shared_work.sql.
