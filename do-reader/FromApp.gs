@@ -255,6 +255,8 @@ function fa_recheck_() {
   if (!keys.length) return;
   var now = new Date(), cut = new Date(now.getTime() - FA_LOOKBACK_DAYS * 86400000);
   cut.setHours(0, 0, 0, 0);
+  var som = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (som < cut) cut = som;                                   // whole current month, so nothing in this billing month is left unchecked
   var months = [now];
   if (monthKey_(cut) !== monthKey_(now)) months.push(cut);
 
@@ -277,7 +279,7 @@ function fa_recheckTab_(tab, c, key, code, cut) {
   var vals = tab.getRange(DATA_START, 1, tab.getLastRow() - DATA_START + 1, k.width).getValues();
   vals.forEach(function (v, i) {
     var detail = String(v[k.detail - 1] || ''), status = String(v[k.status - 1] || '').toUpperCase();
-    if (detail.indexOf('NO CROSS-CHECK — no SKU count in the app') === -1) return;
+    if (detail.indexOf('NO CROSS-CHECK') === -1) return;          // any wording, incl. the old LaundryTrack ones
     if (status !== 'OK' && status !== 'REVIEW') return;
     var t = dateOfRow_(rowDateText_(v[k.date - 1]));
     if (t === null || t < cut.getTime()) return;
