@@ -83,3 +83,7 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Photo viewers show the whole photo on a computer; Settings → Problems photos open. ✅
 - Wash and Dry lists: "Show all". ✅
 - Undo by someone other than the first checker needs 013_shared_work.sql.
+
+## DO reader control: reconcile (p23, 5 Dec)
+- New outlets added in the app were only queued if added after the Drive Sync's first baseline, so Coliwoo ORCHARD (and HMLET) were never sent to the DO reader. The sync now compares with what DO OCR CONTROL actually has on every check and queues anything missing once (FROM APP). ✅
+- A new outlet of a client billed per outlet (Coliwoo) becomes its own reader client, e.g. COLIWOO_ORCHARD; Billing Entity, Delivery Days and row-4 rates are still filled in by hand.
