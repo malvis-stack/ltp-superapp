@@ -8,8 +8,8 @@
  *    The LTP Drive Sync copies every SKU count saved in the app into the
  *    hidden _APP_SKU tab of this control sheet, already keyed by THIS
  *    sheet's client key + outlet code + delivery date. writeTypeB_ now asks
- *    crossCheckLookup_(): the app's SKU count first, LaundryTrack Pro only
- *    when the app has no count for that delivery. Same rules as before:
+ *    crossCheckLookup_(): the app's SKU count ONLY. The old LaundryTrack Pro
+ *    is no longer used (5 Dec 2026). Same rules as before:
  *    torn comes off the DO figure, Imperial table cloths compare as one
  *    total, the row always bills on the DO.
  *
@@ -38,7 +38,7 @@
  *************************************************************************/
 
 /* What the cross-check compared against, for the MISMATCH wording. */
-var CHECK_SRC = 'LaundryTrack';
+var CHECK_SRC = 'SKU count';
 
 /*═══════════════════════ 1. SKU COUNT CROSS-CHECK ═════════════════════*/
 
@@ -87,17 +87,15 @@ function appSkuLookup_(client, clientKey, outletCode, d) {
   return { qty: qty, unknown: unknown, url: hit.url || '', delivers: fmtDate_(d) };
 }
 
-/** App SKU count first; LaundryTrack Pro only when the app has none. Same shape as laundrytrackLookup_(). */
+/** The LTP app's SKU count ONLY (from 5 Dec 2026 the old LaundryTrack Pro is not used for cross-checks).
+    Same shape as laundrytrackLookup_(). No app count → NO CROSS-CHECK, and fa_recheck_ picks it up when the count lands. */
 function crossCheckLookup_(client, clientKey, outletCode, d) {
+  CHECK_SRC = 'SKU count';
   var app = null;
   try { app = appSkuLookup_(client, clientKey, outletCode, d); }
-  catch (e) { Logger.log('App SKU lookup failed, using LaundryTrack: ' + e.message); }
-  if (app) { CHECK_SRC = 'SKU count'; return { qty: app, why: '' }; }
-
-  CHECK_SRC = 'LaundryTrack';
-  var lt = laundrytrackLookup_(client, outletCode, d);
-  if (!lt.qty) lt.why = 'no SKU count in the app for ' + fmtDate_(d) + ', and ' + lt.why;
-  return lt;
+  catch (e) { Logger.log('App SKU lookup failed: ' + e.message); }
+  if (app) return { qty: app, why: '' };
+  return { qty: null, why: 'no SKU count in the app for ' + fmtDate_(d) };
 }
 
 /**
