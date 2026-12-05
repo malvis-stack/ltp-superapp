@@ -72,6 +72,21 @@ CHECK_SRC + ' has an item with no billing column: '
 
 Save, then run `dryRun()` once. It should finish without errors.
 
+**Edit F: never adopt the app's SKU COUNT sheet as a tracker book.** (Added 5 Dec 2026, after Coliwoo Orchard's DOs landed inside "SKU COUNT — Coliwoo — ORCHARD — DEC 2026".)
+
+Find:
+```
+  var n = String(name || '').toUpperCase();
+  return n.indexOf(monthKey_(d)) > -1 &&
+```
+Replace with:
+```
+  var n = String(name || '').toUpperCase();
+  if (/^\s*SKU COUNT/.test(n)) return false;   // the LTP app's SKU sheet, not a tracker
+  return n.indexOf(monthKey_(d)) > -1 &&
+```
+Then add `FixBooks.gs` as a new script file, run `checkSkuBooks()` to list books that were picked up wrongly, and run `fixSkuBooks()` to move them.
+
 ## What changes
 
 - **Type B DOs** (Imperial, Coliwoo ×5, Alma, Ingle, SportSG) are compared with the **SKU count keyed in the app** for the same outlet and delivery date.

@@ -87,3 +87,8 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 ## DO reader control: reconcile (p23, 5 Dec)
 - New outlets added in the app were only queued if added after the Drive Sync's first baseline, so Coliwoo ORCHARD (and HMLET) were never sent to the DO reader. The sync now compares with what DO OCR CONTROL actually has on every check and queues anything missing once (FROM APP). ✅
 - A new outlet of a client billed per outlet (Coliwoo) becomes its own reader client, e.g. COLIWOO_ORCHARD; Billing Entity, Delivery Days and row-4 rates are still filled in by hand.
+
+## p24 — SKU counts reach the DO reader even when the outlet is added later (5 Dec 2026)
+- Bug: `syncSku_` fed a count to `_APP_SKU` only once, when first saved. Coliwoo Orchard's 5 Dec count was saved before COLIWOO_ORCHARD existed in DO OCR CONTROL, so `matchOutlet_` found nothing, the cursor moved on, and the DO showed "NO CROSS-CHECK".
+- Fix: `skuBackfill_` runs hourly inside `syncAll` (after `syncControl_`): reads `_APP_SKU`, pulls the last 40 days of `sku_counts`, feeds any not yet there that now match. Logs counts that still have no reader outlet. `backfillAppSku()` runs it by hand.
+- Audit of `_APP_SKU` on 5 Dec: Imperial ×7 outlets and Coliwoo MR linked; Coliwoo ORCHARD missing (fixed by backfill). Imperial "Table Cloth (180)" and "Table Cloth (72)" from the app have no SYNONYMS row → need mapping to "Table Cloth (180S)" / 'Table Cloth (72")'.

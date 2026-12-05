@@ -63,7 +63,8 @@ function syncAll(full) {
     if (photosWaiting) try { syncPhotos_(ctx); } catch (e) { console.error('syncPhotos_: ' + e); }
     if (schedWaiting) try { syncSchedules_(ctx); } catch (e) { console.error('syncSchedules_: ' + e); }
     if (sheetsDue) {
-      [syncSku_, syncBags_, syncStock_, syncDoResults_, syncControl_, syncProduction_, syncChecks_].forEach(f => {
+      const hourly = full === true || new Date().getMinutes() < 5;
+      [syncSku_, syncBags_, syncStock_, syncDoResults_, syncControl_, hourly ? skuBackfill_ : null, syncProduction_, syncChecks_].filter(Boolean).forEach(f => {
         try { f(ctx); } catch (e) { console.error(f.name + ': ' + e); }   // one failing part must not stop the others
       });
     }
@@ -191,6 +192,29 @@ function skuFeed_(ctx, r, out, url) {
   const tot = {};
   out.forEach(x => { const n = x[1] === 'Table Cloth (all sizes)' ? 'Table Cloth' : x[1]; tot[n] = (tot[n] || 0) + (+x[4] || 0); });
   return [hit.client, hit.code, r.count_date, JSON.stringify(tot), out.length ? out[0][6] : '', url, r.client, r.outlet];
+}
+/* Hourly, and by hand: any SKU count from the last 40 days that is not in _APP_SKU yet gets fed now. Catches counts saved
+   before their client/outlet existed in the DO reader (Coliwoo Orchard on 5 Dec 2026), so the cross-check never needs a hand fix. */
+function skuBackfill_(ctx) {
+  const sh = SpreadsheetApp.openById(OCR_CONTROL).getSheetByName('_APP_SKU');
+  const have = {};
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 8).getDisplayValues().forEach(v => have[v[6] + '|' + v[7] + '|' + v[2]] = 1);
+  const since = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), TZ, 'yyyy-MM-dd');
+  const feed = [], missed = [];
+  sb_('sku_counts?select=*&count_date=gte.' + since + '&order=count_date.asc&limit=3000').forEach(r => {
+    if (have[r.client + '|' + r.outlet + '|' + r.count_date]) return;
+    const f = skuFeed_(ctx, r, skuLines_(ctx, r), '');
+    if (f) feed.push(f); else missed.push(r.client + ' ' + r.outlet + ' ' + r.count_date);
+  });
+  if (feed.length) { writeAppSku_(feed); console.log('SKU backfill: fed ' + feed.length + ' count(s) to the DO reader: ' + feed.map(f => f[0] + ' ' + f[1] + ' ' + f[2]).join(', ')); }
+  if (missed.length) console.log('SKU backfill: no DO reader outlet yet for ' + missed.join(', '));
+  return { fed: feed.length, missed: missed };
+}
+/* run by hand: Run → backfillAppSku */
+function backfillAppSku() {
+  const r = skuBackfill_(context_());
+  console.log(r.fed ? 'Fed ' + r.fed + ' SKU count(s).' : 'Nothing missing — every SKU count the reader can match is already in _APP_SKU.');
+  if (r.missed.length) console.log('Waiting for a DO reader outlet: ' + r.missed.join(', '));
 }
 function writeAppSku_(feed) {
   const ss = SpreadsheetApp.openById(OCR_CONTROL), W = 8;
