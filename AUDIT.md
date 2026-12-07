@@ -94,3 +94,12 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Audit of `_APP_SKU` on 5 Dec: Imperial ×7 outlets and Coliwoo MR linked; Coliwoo ORCHARD missing (fixed by backfill). Imperial "Table Cloth (180)" and "Table Cloth (72)" from the app have no SYNONYMS row → need mapping to "Table Cloth (180S)" / 'Table Cloth (72")'.
 - DO reader `crossCheckLookup_` (FromApp.gs): no longer falls back to LaundryTrack Pro. App SKU count only; none → "NO CROSS-CHECK — no SKU count in the app for <date>", re-checked by `fa_recheck_` when the count lands.
 - `fa_recheck_`: re-checks any NO CROSS-CHECK row (old LaundryTrack wording too) back to the 1st of the month.
+
+## p25 — 7 Dec 2026: everyone locked out ("No connection")
+- Cause: Live board → Latest photos sorted photo ids by time; one id from today's records had no row in `photos` (failed save, cleared, or filed under another date), so `PM(id).at` threw. Every logged-in user opens on Live board, so everyone was stuck, and the startup catch wrongly said "No connection".
+- Fixed: photo lists skip ids with no details (`byTime`).
+- Once and for all:
+  - `render` now catches a broken screen and shows "This screen hit an error" inside the app, so the menu still works and other screens stay usable.
+  - Startup errors show the real message plus Reload / Switch user; "No connection" only for real network errors.
+  - Every app error (screens, taps, background) is logged automatically to Settings → Problems as "[Automatic] App error", at most once per error per session.
+- Same pattern fixed elsewhere: DO / SKU screens used `cl(client).name` (crash if a client with recent DOs is switched off) → `clx()` fallback; `check()` handles an unknown client; Photos department names and FF sessions guarded.
