@@ -587,7 +587,7 @@ const tkey=a=>{const m=/^(\d+)(AM|PM)$/.exec(a||'');if(m)return(+m[1]%12+(m[2]==
 const PDAY={};
 async function loadPhotoDay(d){PDAY[d]='loading';const r=await SB.from('photos').select('*').eq('photo_date',d);if(r.error){PDAY[d]=null;return}
  PDAY[d]=r.data.map(x=>{const m={id:x.id,kind:x.kind,dept:x.dept,label:x.label,what:x.what,sub:x.sub,date:x.photo_date,upDate:String(x.created_at).slice(0,10),at:tOf(x.created_at),by:nmOf(x.by),taken:x.taken_at,drive:x.drive_status==='saved'?'Saved':'Waiting',cleared:x.cleared};PMETA[x.id]=m;return x.id});render()}
-function dayPhotos(d){if(d<addDays(TD,-1)){if(PDAY[d]===undefined&&me)loadPhotoDay(d);return Array.isArray(PDAY[d])?PDAY[d].slice().sort((a,b)=>tkey(PM(b).at)-tkey(PM(a).at)):[]}
+function dayPhotos(d){if(d<addDays(TD,-1)){if(PDAY[d]===undefined&&me)loadPhotoDay(d);return Array.isArray(PDAY[d])?byTime(PDAY[d]):[]}
  const out=[];
  Object.entries(D.slots).forEach(([k,r])=>{const [dt,di,si,t]=k.split('|');if(dt!==d)return;const dep=dp(di),sec=dep&&dep.secs.find(x=>x.id===si);if(!sec||!(r.ids&&r.ids.length||r.photos&&sec.rec==='photo'))return;recIds(r,{kind:'task',dept:di,label:dep.name,what:sec.title+' · '+t,date:d,at:r.at,by:r.by}).forEach(id=>out.push(id))});
  Object.entries(D.secs).forEach(([k,r])=>{const [dt,di,si]=k.split('|');if(dt!==d)return;const dep=dp(di),sec=dep&&dep.secs.find(x=>x.id===si);if(!sec)return;recIds(r,{kind:'task',dept:di,label:dep.name,what:sec.title,date:d,at:r.at,by:r.by}).forEach(id=>out.push(id))});
@@ -595,7 +595,9 @@ function dayPhotos(d){if(d<addDays(TD,-1)){if(PDAY[d]===undefined&&me)loadPhotoD
  D.entries.filter(e=>e.date===d&&(e.dept==='imp'||e.dept==='sor')).forEach(e=>(e.ph||[]).forEach(id=>{if(PM(id))out.push(id)}));
  D.dos.filter(x=>x.date===d&&!x.void).forEach(x=>{const c=cl(x.client);recIds({ids:x.ph},{kind:'do',dept:'do',label:(c?c.name:x.client)+' · '+x.outlet,what:(x.amended?'AMENDED DO ':'DO ')+(x.doNo||'')+(x.session?' · '+x.session:''),date:d,at:x.at,by:x.by,path:c&&c.folder},x.ph&&x.ph.length?undefined:1).forEach(id=>out.push(id))});
  
- return out.sort((a,b)=>tkey(PM(b).at)-tkey(PM(a).at))}
+ return byTime(out)}
+/* newest first; a photo id with no saved details (row missing or not loaded) is left out instead of crashing every screen that lists photos */
+function byTime(ids){return ids.filter(id=>PM(id)).sort((a,b)=>tkey(PM(b).at)-tkey(PM(a).at))}
 /* older days in the demo get made-up photos so the Photos screen can be tried */
 function sampleDay(d){let h=0;for(const c of d)h=(h*31+c.charCodeAt(0))%9973;const out=[];const rn=()=>(h=(h*7919+17)%9973)/9973;
  D.depts.forEach(dep=>dep.secs.forEach(sec=>{if(sec.t==='check'&&sec.perItem)sec.items.forEach((it,j)=>out.push(...recIds({photos:1+j%3},{kind:'task',dept:dep.id,label:dep.name,what:sec.title+' · '+it,sub:it,date:d,at:'1'+(5+j%4)+':'+String(10+j*4),by:'Zaw'})));if(sec.t==='check'&&sec.photos&&sec.photos.length)out.push(...recIds({photos:1},{kind:'task',dept:dep.id,label:dep.name,what:sec.title,date:d,at:'0'+(7+Math.floor(rn()*2))+':'+String(10+Math.floor(rn()*49)),by:pick(['Mya','Ravi','Thura','Joy','Zaw'])}));
