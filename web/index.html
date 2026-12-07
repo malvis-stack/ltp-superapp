@@ -877,7 +877,7 @@ const countTotal=x=>Object.values(x.qty).reduce((a,q)=>a+(+q.c||0)+(+q.s||0),0)+
 
 /* ================= cross-check: same rules as the DO OCR Pipeline ================= */
 function check(d){
- const c=cl(d.client);if(d.state!=='read')return {s:'Reading',c:'',why:'Waiting for the DO reader. It reads new DOs every hour; the result shows here within 5 minutes after that.',rows:[]};
+ const c=cl(d.client);if(!c)return {s:'Client not set up',c:'warn',why:'This DO is for "'+(d.client||'?')+'", which is not an active client in Settings → Clients & SKUs.',rows:[]};if(d.state!=='read')return {s:'Reading',c:'',why:'Waiting for the DO reader. It reads new DOs every hour; the result shows here within 5 minutes after that.',rows:[]};
  const res=D.resolved[d.id];
  let rows=[],src='',ref=null;
  if(c.bags)return fin({s:'Bags only',c:'ok',why:'Picked up '+(+d.ocr['Bags picked up']||0)+' bags · delivered '+(+d.ocr['Bags delivered']||0)+' bags',rows:[]});
@@ -1754,16 +1754,19 @@ async function pinLogin(id,pin){
  if(x.must_change){U.lg_old=pin;U.lg_signed=true;U.lg_st='new1';return}
  A.enter(id);
 }
+/* startup failed: say whether it is the internet or the app, and show the error so it can be fixed */
+function bootFail(e,signedIn){const msg=String((e&&(e.message||e.error_description||e.msg))||e||'');const net=!navigator.onLine||/fetch|network|load failed/i.test(msg);
+ root.innerHTML='<div class="login"><div class="lcard" style="text-align:center"><h1>'+(net?'No connection':'Something went wrong')+'</h1><p class="sub">'+(net?'Check the internet, then reload the page.':'The app hit an error while opening. Send a screenshot of this screen to your manager.')+'</p><p class="note notr" style="word-break:break-word">'+esc(msg.slice(0,300))+'</p><button class="btn full" onclick="location.reload()">Reload</button>'+(signedIn?'<button class="btn ghost full" style="margin-top:8px" onclick="SB.auth.signOut().finally(()=>location.reload())">Switch user</button>':'')+'</div></div>'}
 async function startApp(){
  root.innerHTML='<div class="login"><div class="lcard" style="text-align:center"><p class="sub">Loading…</p></div></div>';
  try{await loadAll();await Promise.all([loadToday(),loadRecent()]);const {data}=await SB.auth.getUser();me=D.staff.find(s=>s.id===(data.user||{}).id&&s.active)||null;U.lg_signed=false;
   if(!me){await SB.auth.signOut();await loadNames();toast('This login is not active. Ask your manager.')}else{flush();enablePush(false)}}
  catch(e){console.error(e);toast('Could not load. Check the internet and try again')}
- tab='home';render(false);
+ tab='home';try{render(false)}catch(e){console.error(e);bootFail(e,true)}
 }
 (async()=>{root.innerHTML='<div class="login"><div class="lcard" style="text-align:center"><p class="sub">Loading…</p></div></div>';
  try{const {data}=await SB.auth.getSession();if(data.session){await startApp();return}await loadNames()}
- catch(e){console.error(e);root.innerHTML='<div class="login"><div class="lcard" style="text-align:center"><h1>No connection</h1><p class="sub">Check the internet, then reload the page.</p></div></div>';return}
+ catch(e){console.error(e);bootFail(e,false);return}
  render();
 })();
 }
