@@ -110,3 +110,10 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - New: an old-style startup script shows "Please update this phone's browser" (English + Burmese) if the phone still can't run the app, or "Could not load" if the database library didn't download, instead of a blank page.
 - Supported now: iPhone iOS 12.2+ (iPhone 5s and later) and Chrome 64+.
 - Rule for future edits: don't use `light-dark()`, `color-mix()` without a fallback, `?.`, `??`, `.at()`, `structuredClone`, `Object.hasOwn`, regex lookbehind.
+
+## p27 — 8 Dec 2026: Report-a-problem round
+- Packing/Export "no FF PM" (Zarith): on her phone the session client had been switched in Settings → Packing & export → Session client (one tap, no confirm) to a client with no sessions (Alma House), so no AM/PM anywhere and 14 FF packing entries on 7 Dec saved with no session. Now: `ffKey()` always resolves to a client that has sessions; Settings lists only clients with sessions and asks before changing.
+- Packing proof photos: up to 15 (was 5).
+- Sorting: "Anything unusual?" → "Photo log", up to 20 photos per outlet (was 15), neutral note placeholder. New pen tool (✏️ on any unsaved photo): draw/circle in red, yellow or white, Undo / Clear / Cancel / Done; Done replaces the photo before upload.
+- Roster builder reloaded and lost work every time the app redrew (20 s refresh, taps): the frame now lives outside #root (`rosterSync`), so redraws never reload it; taller, plus a Full screen mode.
+- Farah's "is the imported roster visible": yes, work_schedules has every week 30 Nov–28 Dec (7 Dec week from Excel, 58 people).
