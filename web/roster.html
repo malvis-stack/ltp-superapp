@@ -268,7 +268,7 @@ const LEAVE_NAME = {AL:'Annual leave',MC:'Medical leave',RL:'Replacement leave',
 const OFFTYPES = [['1X','OFF 1X — 1 per month'],['2X','OFF 2X — 2 per month'],['3X','OFF 3X — 3 per month'],['4X','OFF 4X — 4 per month'],['weekly','Local — 1 per week'],['none','No off']];
 const HARD = 1000;
 const STORE = 'phsb-roster-builder-v1';
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = p => p + Math.random().toString(36).slice(2,8);
 
 /* ---------- sample setup, taken from the October 2026 sheet ---------- */
@@ -302,7 +302,7 @@ function sample(){
     D('P','Packing & Folding','#B7791F',4,2,'P,O,O,O,O,P,P',true,'Min 2 HC to pack gunny (3 HC bag, 3 HC cage). Try to put packing offs on Sat–Mon. Mid-week cannot have back-to-back off.'),
     D('I','Imperial','#5B6BD6',8,3,'N,O,O,O,O,N,N',false,'Imperial: off Tuesday–Friday only.'),
   ];
-  const S = (dept,name,shift,off,o={}) => ({id:uid('s'),dept,name,shift,off,pref:o.pref??-1,partner:o.partner||'',tags:o.tags||'',weeks:o.weeks||''});
+  const S = (dept,name,shift,off,o={}) => ({id:uid('s'),dept,name,shift,off,pref:o.pref!=null?o.pref:-1,partner:o.partner||'',tags:o.tags||'',weeks:o.weeks||''});
   const staff = [
     S('W','Nyi Nyi Aung','sh1','2X'), S('W','Son Ye Kyaw','sh1','2X'), S('W','Min Khant Win','sh2','1X'),
     S('F','Zaw Phyo','sh13','2X'), S('F','Kyaw Myo Aung','sh4','2X'), S('F','Suhaimi','sh5','weekly',{pref:1}), S('F','Fahmie','sh5','weekly',{pref:6}), S('F','Aung Kyaw Thu','sh4','1X'), S('F','Thu Ya Aung','sh4','2X'),
@@ -451,7 +451,7 @@ function generate(){
   const S = state.staff, nS = S.length;
   const dIdx = Object.fromEntries(state.depts.map((d,i)=>[d.id,i]));
   const DP = state.depts;
-  const sd = S.map(s => dIdx[s.dept] ?? -1);
+  const sd = S.map(s => (dIdx[s.dept] != null ? dIdx[s.dept] : -1));
   const cov = state.coverage.filter(c=>c.tag && c.min>0);
   const covIdx = Object.fromEntries(cov.map((c,i)=>[c.tag.toLowerCase(),i]));
   const st = S.map(s => tagsOf(s).map(t=>covIdx[t.toLowerCase()]).filter(x=>x!==undefined));
@@ -762,7 +762,7 @@ function viewDepts(){
       <div class="days7">${DOW.map((dw,i)=>`<div class="d"><span>${dw}</span><button class="rule ${d.offDays[i]}" data-rule="${d.id}" data-i="${i}">${RULE_LABEL[d.offDays[i]]}</button><input type="number" min="0" class="dmin" data-k="deptmin" data-id="${d.id}" data-i="${i}" value="${minOnFor(d,i)}" aria-label="Minimum on duty ${dw}" title="Minimum on duty on ${dw}"></div>`).join('')}</div>
       <div class="small" style="margin-top:-4px">Top row: can this department take off days? Bottom row: minimum people on duty that day.</div>
       ${maxMin>n?`<div class="note warnnote">The minimum on duty (up to ${maxMin}) is more than the ${n} staff in this department, so those days will always show a problem. Lower the minimum or move people in.</div>`:''}
-      <div class="row"><label class="f">Max off per day<input type="number" min="0" ${a} data-f="maxOff" value="${d.maxOff}"></label><label class="f">Max on break at once<input type="number" min="1" ${a} data-f="maxBreak" value="${d.maxBreak??2}"></label>
+      <div class="row"><label class="f">Max off per day<input type="number" min="0" ${a} data-f="maxOff" value="${d.maxOff}"></label><label class="f">Max on break at once<input type="number" min="1" ${a} data-f="maxBreak" value="${d.maxBreak!=null?d.maxBreak:2}"></label>
       <label class="check"><input type="checkbox" ${a} data-f="noConsec" ${d.noConsec?'checked':''}> No back-to-back offs Tue–Thu</label></div>
       <label class="f">HR note<textarea ${a} data-f="note" rows="2">${esc(d.note||'')}</textarea></label></div>`;
   }
@@ -1128,14 +1128,14 @@ document.addEventListener('click', e=>{
     else if (x.i!=null) el=document.querySelector(`td.c[data-i="${x.i}"]`);
     else if (x.sid) el=document.querySelector(`td.c[data-s="${x.sid}"]`);
     if (el){ el.scrollIntoView({block:'center',inline:'center',behavior:'smooth'}); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } return; }
-  const id = t.closest('button')?.id;
+  const id = (t.closest('button')||{}).id;
   if (id==='btnGen' || id==='btnGen2') runGenerate();
   if (id==='btnClearEdits'){ const P=period(state.month); for (const k of Object.keys(state.edits)) if (P.days.some(d=>k.endsWith('|'+d.iso))) delete state.edits[k]; save(); render(); toast('Manual changes cleared'); }
-  if (id==='btnAddStaff'){ state.staff.push({id:uid('s'),dept:state.depts[0]?.id||'',name:'New staff',shift:state.shifts[0]?.id||'',off:'1X',pref:-1,partner:'',tags:'',weeks:''}); staffFilterVal=''; touch(); render(); const ins=document.querySelectorAll('input[data-f="name"][data-k="staff"]'); const last=[...ins].find(i=>i.value==='New staff'); last?.focus(); last?.select(); }
+  if (id==='btnAddStaff'){ state.staff.push({id:uid('s'),dept:(state.depts[0]||{}).id||'',name:'New staff',shift:(state.shifts[0]||{}).id||'',off:'1X',pref:-1,partner:'',tags:'',weeks:''}); staffFilterVal=''; touch(); render(); const ins=document.querySelectorAll('input[data-f="name"][data-k="staff"]'); const last=[...ins].find(i=>i.value==='New staff'); if (last) { last.focus(); last.select(); } }
   if (id==='btnAddDept'){ state.depts.push({id:uid('d'),name:'New department',color:'#6B7A90',minOn:1,minOnDays:Array(7).fill(1),maxOff:1,offDays:['ok','ok','ok','ok','ok','ok','ok'],noConsec:false,note:''}); touch(); render(); }
   if (id==='btnAddShift'){ state.shifts.push({id:uid('sh'),name:'New shift',wk:'9 - 6',sat:'9 - 6',sun:'9 - 6'}); touch(); render(); }
   if (id==='btnAddCov'){ state.coverage.push({id:uid('c'),tag:'',min:1}); touch(); render(); }
-  if (id==='btnAddLeave'){ const P=period(state.month); const d=P.days.find(x=>x.inMonth).iso; state.leave.push({id:uid('l'),staff:staffOrdered()[0]?.id||'',from:d,to:d,type:'AL',note:''}); touch(); render(); }
+  if (id==='btnAddLeave'){ const P=period(state.month); const d=P.days.find(x=>x.inMonth).iso; state.leave.push({id:uid('l'),staff:(staffOrdered()[0]||{}).id||'',from:d,to:d,type:'AL',note:''}); touch(); render(); }
   if (id==='btnReset'){ const c=document.getElementById('resetConfirm'); c.innerHTML = `<button class="primary" id="btnResetYes">Yes, replace everything</button>`; }
   if (id==='btnResetYes'){ state = sample(); state.tab='schedule'; generate(); generateBreaks(); render(); toast('Sample setup restored'); }
   if (id==='btnXlsx') exportWork(t.closest('button'));

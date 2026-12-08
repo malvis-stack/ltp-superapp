@@ -103,3 +103,10 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
   - Startup errors show the real message plus Reload / Switch user; "No connection" only for real network errors.
   - Every app error (screens, taps, background) is logged automatically to Settings → Problems as "[Automatic] App error", at most once per error per session.
 - Same pattern fixed elsewhere: DO / SKU screens used `cl(client).name` (crash if a client with recent DOs is switched off) → `clx()` fallback; `check()` handles an unknown client; Photos department names and FF sessions guarded.
+
+## p26 — 8 Dec 2026: black / blank page on older phones
+- Cause: all colours used CSS `light-dark()` (needs iOS 17.5 / Chrome 123, 2024) and some `color-mix()` (iOS 16.2 / Chrome 111); the script used `?.` and `??` (iOS 13.4 / Chrome 80) and `crypto.randomUUID` (iOS 15.4 / Chrome 92). Older phones got no colours (black in dark mode) or no app at all.
+- Fixed: `light-dark()` → light value + `@media (prefers-color-scheme:dark)` rule; `color-mix()` gets a plain-colour fallback before it; `inset:0` gets top/right/bottom/left; `?.`/`??` rewritten in index.html and roster.html; polyfills for `crypto.randomUUID` and `Object.fromEntries`.
+- New: an old-style startup script shows "Please update this phone's browser" (English + Burmese) if the phone still can't run the app, or "Could not load" if the database library didn't download, instead of a blank page.
+- Supported now: iPhone iOS 12.2+ (iPhone 5s and later) and Chrome 64+.
+- Rule for future edits: don't use `light-dark()`, `color-mix()` without a fallback, `?.`, `??`, `.at()`, `structuredClone`, `Object.hasOwn`, regex lookbehind.
