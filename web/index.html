@@ -1382,6 +1382,18 @@ function markup(id){const src=PH[id];if(!src)return;const im=new Image();im.onlo
   const m=b.dataset.m;if(m==='undo'){lines.pop();draw()}else if(m==='clear'){lines=[];draw()}
   else{if(m==='done'&&lines.length){putPh(id,cv.toDataURL('image/jpeg',.8));toast(L1('Drawing added','ရေးဆွဲချက် ထည့်ပြီး'))}box.remove();render()}});
  draw()};im.src=src}
+/* Save to phone: iPhone/iPad opens the share sheet (Save Image puts it in Photos); Android and computers download it.
+   The picture is fetched as soon as the viewer opens, so the share sheet can open straight from the tap (iPhone requires that). */
+const PBLOB={};
+function phBlob(m){if(PBLOB[m.id])return PBLOB[m.id].p;const url=imgOf(m);if(!url)return Promise.resolve(null);const o=PBLOB[m.id]={b:null};o.p=fetch(url).then(r=>r.blob()).then(b=>o.b=b,()=>{delete PBLOB[m.id];return null});return o.p}
+const phName=m=>([m.date,m.label,m.what].filter(Boolean).join(' ').replace(/[^A-Za-z0-9\- ]+/g,' ').trim().replace(/\s+/g,'_').slice(0,90)||'photo')+'.jpg';
+async function savePhoto(m){const o=PBLOB[m.id];let b=o&&o.b;if(!b)b=await phBlob(m);
+ if(!b){toast(L1('Photo is still loading. Try again in a moment.','ဓာတ်ပုံ ဖွင့်နေဆဲ။ ခဏနေ ထပ်ကြိုးစားပါ။'));return}
+ const name=phName(m),ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ try{if(ios&&window.File&&navigator.canShare){const f=new File([b],name,{type:b.type||'image/jpeg'});if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}}
+ catch(e){if(e&&e.name==='AbortError')return}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast(L1('Saved to Downloads','Downloads ထဲ သိမ်းပြီး'))}
+ catch(e){toast(L1('Could not save. Press and hold the photo, then Save.','မသိမ်းနိုင်ပါ။ ဓာတ်ပုံကို ဖိထားပြီး Save ကို နှိပ်ပါ။'))}}
 function render(keep=true){
  const y=window.scrollY;
  if(!me){if(RHOST){RHOST.remove();RHOST=null}login();return}
@@ -1669,10 +1681,10 @@ function openModal(kind){
   modal.querySelector('#pcam').onclick=()=>takePhotos('slotm','cam');modal.querySelector('#palb').onclick=()=>takePhotos('slotm','alb');modal.querySelector('#mx').onclick=()=>{(PEND.slotm||[]).forEach(p=>delPh(p.id));delete PEND.slotm;close()};
   modal.querySelector('#mok').onclick=()=>{const [sd,ss]=U.sp_k.split('|');const ids=commit('slotm',{kind:'task',dept:sd,label:dp(sd).name,what:U.sp_title+' · '+U.sp_t});D.slots[TD+'|'+U.sp_k+'|'+U.sp_t]={by:me.name,at:hhmm(),val:null,photos:ids.length,ids};ckPut(sd,ss,U.sp_t,{val:null},ids);close();toast(U.sp_t+' saved with '+n+' photo'+(n>1?'s':''));render()}}
  if(kind==='viewer'){const V=U.vw;const draw=()=>{const m=PM(V.ids[V.i]);if(!m){close();return}const off=gone(m);
-  modal.innerHTML=`<div class="viewer" role="dialog" aria-label="Photo"><div class="vh"><div><b class="notr">${esc(m.label)}</b><span>${esc(m.what)}</span><span>${m.kind==='task'?nice(m.date)+' · '+esc(m.at):'Delivery '+nice(m.date)+(m.upDate&&m.upDate!==m.date?' · uploaded '+nice(m.upDate)+' '+esc(m.at):' · '+esc(m.at))} · ${esc(m.by)}</span></div><button id="vx" aria-label="Close">✕</button></div>
+  modal.innerHTML=`<div class="viewer" role="dialog" aria-label="Photo"><div class="vh"><div><b class="notr">${esc(m.label)}</b><span>${esc(m.what)}</span><span>${m.kind==='task'?nice(m.date)+' · '+esc(m.at):'Delivery '+nice(m.date)+(m.upDate&&m.upDate!==m.date?' · uploaded '+nice(m.upDate)+' '+esc(m.at):' · '+esc(m.at))} · ${esc(m.by)}</span></div><div style="display:flex;gap:8px;flex-shrink:0">${off?'':`<button id="vs" style="font-size:15px;padding:0 14px">⬇ ${L1('Save to phone','ဖုန်းထဲ သိမ်းမည်')}</button>`}<button id="vx" aria-label="Close">✕</button></div></div>
   <div class="vi">${off?`<div class="goneimg">Cleared from the app.<br>The copy is in Google Drive:<br><b class="notr">${esc(drivePath(m))}</b></div>`:`<img src="${imgOf(m)}" alt="${esc(m.label)}">`}</div>
   <div class="vf"><button id="vp" ${V.i>0?'':'disabled'} aria-label="Previous">‹</button><div class="stamp">${V.i+1} / ${V.ids.length} · ${KIND[m.kind]}${m.taken&&m.taken!==m.at?' · taken '+esc(m.taken):''}<br><span class="notr">☁️ ${esc(drivePath(m))}</span></div><button id="vn" ${V.i<V.ids.length-1?'':'disabled'} aria-label="Next">›</button></div></div>`;
-  const go=n=>{if(n>=0&&n<V.ids.length){V.i=n;draw()}};modal.querySelector('#vx').onclick=()=>{document.removeEventListener('keydown',kd);close()};modal.querySelector('#vp').onclick=()=>go(V.i-1);modal.querySelector('#vn').onclick=()=>go(V.i+1);
+  const go=n=>{if(n>=0&&n<V.ids.length){V.i=n;draw()}};if(!off){phBlob(m);modal.querySelector('#vs').onclick=()=>savePhoto(m)}modal.querySelector('#vx').onclick=()=>{document.removeEventListener('keydown',kd);close()};modal.querySelector('#vp').onclick=()=>go(V.i-1);modal.querySelector('#vn').onclick=()=>go(V.i+1);
   let sx=null;const vw=modal.querySelector('.viewer');vw.ontouchstart=e=>{sx=e.touches[0].clientX};vw.ontouchend=e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>40)go(V.i+(dx<0?1:-1));sx=null}};
   const kd=e=>{if(!modal.querySelector('.viewer')){document.removeEventListener('keydown',kd);return}if(e.key==='ArrowRight')modal.querySelector('#vn').click();if(e.key==='ArrowLeft')modal.querySelector('#vp').click();if(e.key==='Escape')modal.querySelector('#vx').click()};document.addEventListener('keydown',kd);draw()}
  if(kind==='report'){const n=pend('rp_ph');const scr=(TABS.find(t=>t[0]===tab&&t.length>1)||[,tab])[1]+(tab==='dept'?' · '+((dp(dept)||{}).name||''):'');
