@@ -804,12 +804,17 @@ function slotSec(d,s){
 const todayLog=id=>D.entries.filter(e=>e.date===TD&&e.dept===id).slice().reverse();
 const LOGS={
  import(){const f=D.cfg.importFields;const done=todayLog('imp');const onL=done.filter(e=>e.v.lorry===U.im_l);
+  /* one row per lorry + outlet per day: picking one that is already saved loads it for editing */
+  const same=U.im_l&&U.im_o?done.filter(e=>e.v.lorry===U.im_l&&e.v.outlet===U.im_o):[];const ex=same[0];
+  if(ex&&U.im_pf!==ex.id){f.forEach(x=>U['im_n_'+x]=String(ex.v[x]==null?'':ex.v[x]));U.im_pf=ex.id}else if(!ex&&U.im_pf){clr('im_n_');U.im_pf=null}
+  const nOf=(l,o)=>done.filter(e=>e.v.lorry===l&&e.v.outlet===o).length;
   return `<div class="panel"><h2>Import · bags off the lorry</h2><div class="lbl">Lorry</div>${pick1('im_l',D.cfg.lorries,{ord:'cfg.lorries'})}
-  <div class="lbl">Outlet <span>${U.im_l?onL.length+' entered on '+esc(U.im_l):''}</span></div>${pick1('im_o',D.cfg.importOutlets.map(o=>({v:o,l:o,s:onL.find(e=>e.v.outlet===o)?'✓ '+onL.find(e=>e.v.outlet===o).v.BAGS:''})),{ord:'cfg.importOutlets'})}
+  <div class="lbl">Outlet <span>${U.im_l?onL.length+' entered on '+esc(U.im_l):''}</span></div>${pick1('im_o',D.cfg.importOutlets.map(o=>({v:o,l:o,s:onL.find(e=>e.v.outlet===o)?(nOf(U.im_l,o)>1?'⚠ ':'✓ ')+onL.find(e=>e.v.outlet===o).v.BAGS:''})),{ord:'cfg.importOutlets'})}
+  ${ex?`<div class="warnbox" style="margin-top:12px">✏️ ${L1('Editing','ပြင်နေသည်')} <b class="notr">${esc(ex.v.lorry)} · ${esc(ex.v.outlet)}</b>, ${L1('saved by','သိမ်းသူ')} <span class="notr">${esc(ex.by)}</span> ${esc(ex.time)}. ${L1('Change the numbers and tap Update.','အရေအတွက်ကို ပြင်ပြီး Update ကို နှိပ်ပါ။')}${same.length>1?' <b>'+L1('Entered '+same.length+' times; Update keeps one.','အကြိမ် '+same.length+' ထည့်ထားသည်။ Update က တစ်ခုသာ ထားမည်။')+'</b>':''}<div style="margin-top:8px"><button class="mini" data-a="imundo" data-v="${esc(ex.id)}">↺ ${L1('Undo this entry','ဤထည့်သွင်းမှုကို ဖျက်မည်')}</button></div></div>`:''}
   <div class="lbl">Count</div><div class="nf">${f.map(x=>NF('im_n_'+x,x)).join('')}</div>
   ${(()=>{const pn=pend('im_ph'),n=pn.length;return `<div class="lbl">Photos <span>${n} / 3 · optional</span></div>${thumbs(pn,'im_ph')}${n<3?`<div class="bg" style="grid-template-columns:1fr 1fr"><button type="button" class="ph" data-a="photo" data-k="im_ph" data-v="cam">📷 Camera</button><button type="button" class="ph alb" data-a="photo" data-k="im_ph" data-v="alb">🖼 Album</button></div>`:''}`})()}
-  <button class="btn full" data-a="save" data-v="import" ${U.im_l&&U.im_o?'':'disabled'}>Save & next outlet</button></div>
-  <div class="panel"><h2>Today's import</h2>${tbl(['Lorry','Outlet',...f,'📷','By'],done.map(e=>[e.v.lorry,e.v.outlet,...f.map(x=>e.v[x]||0),(e.ph||[]).length||'',e.by+' '+e.time]))}${thumbs(done.flatMap(e=>e.ph||[]))}</div>`},
+  <button class="btn full" data-a="save" data-v="import" ${U.im_l&&U.im_o?'':'disabled'}>${ex?'💾 '+L1('Update entry','ပြင်ဆင်ချက် သိမ်းမည်'):'Save & next outlet'}</button></div>
+  <div class="panel"><h2>Today's import</h2>${done.length?`<div class="scroll"><table><thead><tr><th>Lorry</th><th>Outlet</th>${f.map(x=>`<th>${esc(x)}</th>`).join('')}<th>📷</th><th>By</th><th></th></tr></thead><tbody>${done.map(e=>{const dup=nOf(e.v.lorry,e.v.outlet)>1;return `<tr${dup?' style="background:var(--warns)"':''}><td>${esc(e.v.lorry)}</td><td>${esc(e.v.outlet)}${dup?' ⚠':''}</td>${f.map(x=>`<td>${esc(e.v[x]||0)}</td>`).join('')}<td>${(e.ph||[]).length||''}</td><td class="notr">${esc(e.by+' '+e.time)}${e.amended?' · ✏️':''}</td><td style="white-space:nowrap"><button class="mini" data-a="imedit" data-v="${esc(e.id)}">✏️ ${L1('Edit','ပြင်')}</button> <button class="mini" data-a="imundo" data-v="${esc(e.id)}">↺ ${L1('Undo','ဖျက်')}</button></td></tr>`}).join('')}</tbody></table></div>${done.some(e=>nOf(e.v.lorry,e.v.outlet)>1)?`<p class="note">⚠ ${L1('Entered more than once. Tap Edit on it and Update to keep one, or Undo the extra row.','တစ်ကြိမ်ထက်ပို ထည့်ထားသည်။ Edit ကို နှိပ်ပြီး Update ဖြင့် တစ်ခုသာ ထားပါ၊ သို့မဟုတ် အပိုကို Undo လုပ်ပါ။')}</p>`:''}`:'<p class="empty">Nothing yet today.</p>'}${thumbs(done.flatMap(e=>e.ph||[]))}</div>`},
  sorting(){const all=sortRows(),n=f=>all.filter(x=>sortIn(x,f)).length,rows=all.filter(x=>x.l===U.so_l);
   const kpi=(f,en,my,c)=>`<button class="panel zone kpi ${U.so_f===f?'on':''}" data-a="sortlist" data-v="${f}" aria-expanded="${U.so_f===f}"><small>${L1(en,my)}</small><b style="${c?'color:var(--'+c+')':''}">${n(f)}</b><small>${U.so_f===f?L1('tap to close','ပိတ်ရန် နှိပ်ပါ'):L1('tap to see','ကြည့်ရန် နှိပ်ပါ')}</small></button>`;
   const list=U.so_f?all.filter(x=>sortIn(x,U.so_f)):[];
@@ -1480,7 +1485,11 @@ const A={
   if(sec.rec==='photo'){U.sp_k=k;U.sp_t=t;delete PEND.slotm;U.sp_max=sec.n;U.sp_title=sec.title;openModal('slotph');return}
   U.wl_k=k;U.wl_t=t;U.wl_b='';U.wl_s='';openModal('tanks')},
  save(v){const e={id:uid(),date:TD,time:hhmm(),by:me.name};
-  if(v==='import'){e.dept='imp';e.v={lorry:U.im_l,outlet:U.im_o};e.ph=commit('im_ph',{kind:'task',dept:'imp',label:outClient(U.im_o)+' · '+U.im_o,what:'Import photo',sub:'Import photo'});if(e.ph.length)e.v.photos=e.ph.length;D.cfg.importFields.forEach(f=>e.v[f]=num('im_n_'+f)||0);const nx=D.cfg.importOutlets[D.cfg.importOutlets.indexOf(U.im_o)+1];clr('im_n_');U.im_o=nx;toast(e.v.outlet+' saved · '+e.v.BAGS+' bags')}
+  if(v==='import'){const same=D.entries.filter(x=>x.date===TD&&x.dept==='imp'&&x.v.lorry===U.im_l&&x.v.outlet===U.im_o);
+   if(same.length){const old=same[same.length-1];const nv={...old.v,lorry:U.im_l,outlet:U.im_o};D.cfg.importFields.forEach(f=>nv[f]=num('im_n_'+f)||0);
+    const ph=[...new Set(same.flatMap(x=>x.ph||[]))].concat(commit('im_ph',{kind:'task',dept:'imp',label:outClient(U.im_o)+' · '+U.im_o,what:'Import photo',sub:'Import photo'}));if(ph.length)nv.photos=ph.length;
+    const pe={...old,v:nv,ph,amended:true};D.entries=D.entries.map(x=>x===old?pe:x);fixEntry(pe);same.filter(x=>x!==old).forEach(voidEntry);
+    clr('im_n_');U.im_pf=null;U.im_o=D.cfg.importOutlets[D.cfg.importOutlets.indexOf(old.v.outlet)+1];toast(old.v.outlet+' updated · '+nv.BAGS+' bags'+(same.length>1?' · '+(same.length-1)+' extra row'+(same.length>2?'s':'')+' removed':''));render();return}e.dept='imp';e.v={lorry:U.im_l,outlet:U.im_o};e.ph=commit('im_ph',{kind:'task',dept:'imp',label:outClient(U.im_o)+' · '+U.im_o,what:'Import photo',sub:'Import photo'});if(e.ph.length)e.v.photos=e.ph.length;D.cfg.importFields.forEach(f=>e.v[f]=num('im_n_'+f)||0);const nx=D.cfg.importOutlets[D.cfg.importOutlets.indexOf(U.im_o)+1];clr('im_n_');U.im_o=nx;toast(e.v.outlet+' saved · '+e.v.BAGS+' bags')}
   if(v==='wash'){e.dept='was';e.v={washer:U.wa_m,item:U.wa_i.join(' + '),prog:U.wa_p};U.wa_m=U.wa_i=undefined;toast('Washer '+e.v.washer+' load saved')}
   if(v==='attires'){e.dept='att';e.v={outlet:U.at_o,session:sessFor(U.at_o).length?U.at_s:'',dry:'Yes',smell:'Yes'};clr('at_');toast('Attires saved')}
   if(v==='lpg'){e.dept='gas';e.v={kind:'lpg'};D.cfg.lpgFields.forEach(f=>e.v[f]=num('gs_'+f)||0);toast('LPG count saved')}
@@ -1521,6 +1530,8 @@ const A={
  ro(v,k){U.ro=U.ro===k?undefined:k;render()},
  view(v,k){openViewer(GR[+k]||[],v)},
  phdraw(v){markup(v)},
+ imedit(v){const e=D.entries.find(x=>x.id===v);if(!e)return;U.im_l=e.v.lorry;U.im_o=e.v.outlet;U.im_pf=null;render();window.scrollTo({top:0,behavior:'smooth'})},
+ imundo(v){const e=D.entries.find(x=>x.id===v);if(!e)return;ask(L1('Undo this entry?','ဤထည့်သွင်းမှုကို ဖျက်မလား?'),e.v.lorry+' · '+e.v.outlet+' · '+(e.v.BAGS||0)+' bags, by '+e.by+' '+e.time+'. '+L1("It is removed from today's import. The change is logged with your name.",'ယနေ့ import မှ ဖယ်ရှားမည်။ သင့်အမည်ဖြင့် မှတ်တမ်းတင်မည်။'),L1('Undo entry','ဖျက်မည်'),()=>{voidEntry(e);if(U.im_pf===e.id){clr('im_n_');U.im_pf=null}toast(e.v.outlet+' entry undone');render()},true)},
  rfull(){U.rfull=1;render()},
  phrm(v,k){PEND[k]=(PEND[k]||[]).filter(p=>p.id!==v);delPh(v);if(k!=='pk_ph'&&k!=='do_ph_n')U[k]=PEND[k].length||undefined;render()},
  pfd(v){U.pf_d=v;render()},
@@ -1765,6 +1776,8 @@ const isId=x=>/^[0-9a-f]{8}-[0-9a-f]{4}-/.test(String(x));
 const eRow=e=>({id:e.id,dept:e.dept,work_date:e.date,delivery_date:e.dd||null,session:(e.v&&e.v.session)||'',outlet:(e.v&&e.v.outlet)||null,data:{...e.v,time:e.time},photo_ids:(e.ph||[]).filter(isId)});
 const sortPut=(lorry,o,val)=>sb({op:'upsert',t:'checks',on:'work_date,dept,section,item',row:{work_date:TD,dept:'sor',section:lorry,item:o,value:val}});
 const putEntry=e=>sb({op:'insert',t:'entries',row:eRow(e)});
+/* undo = mark void (kept for the audit trail, hidden everywhere) */
+const voidEntry=x=>{D.entries=D.entries.filter(y=>y.id!==x.id);sb({op:'update',t:'entries',v:x.id,row:{void:true}})};
 const fixEntry=e=>{const r=eRow(e);sb({op:'update',t:'entries',v:e.id,row:{data:r.data,session:r.session,outlet:r.outlet,delivery_date:r.delivery_date,photo_ids:r.photo_ids}})};
 const ckPut=(dept,section,item,value,ids)=>sb({op:'upsert',t:'checks',on:'work_date,dept,section,item',row:{work_date:TD,dept,section,item,value:value||{},photo_ids:(ids||[]).filter(isId)}});
 /* photos kept in storage: fetch short-lived links in batches, then redraw */

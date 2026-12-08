@@ -118,3 +118,9 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Roster builder reloaded and lost work every time the app redrew (20 s refresh, taps): the frame now lives outside #root (`rosterSync`), so redraws never reload it; taller, plus a Full screen mode.
 - Farah's "is the imported roster visible": yes, work_schedules has every week 30 Nov–28 Dec (7 Dec week from Excel, 58 people).
 - Photo viewer: new "⬇ Save to phone" (every photo, not just Sorting). iPhone/iPad → share sheet (Save Image → Photos); Android/computer → download. The picture is fetched when the viewer opens so iPhone's share sheet can open straight from the tap. Photos taken with the in-app Camera are never in the phone's album otherwise; Drive (Production tracker / Daily Tracker / Mon YYYY) is the permanent copy.
+
+## p28 — 8 Dec 2026: Import edit / undo, no duplicate rows
+- Cause: Import's Save always inserted a new row, so re-keying a lorry + outlet left 2–3 rows that all counted (e.g. VRA · MOUTAI on 8 Dec: 1 bag at 16:53 and 0 bags at 16:54).
+- Now one row per lorry + outlet per day: picking one that is saved loads its numbers ("Editing … saved by …"), the button becomes Update entry, and Update changes that row (logged in edit_history) and removes any extra rows for it. Photos from all of them are kept.
+- Undo (on the form and on every row of Today's import) marks the row void after a confirm; duplicates are highlighted ⚠.
+- supabase/014_import_edit.sql: any active staff may fix/undo Import rows (shared work, like checks in 013). Until it is run, only the person who keyed a row or a Supervisor+ can change it; others get "only a supervisor can change what someone else entered".
