@@ -345,7 +345,7 @@ h1::after{content:"";display:block;width:56px;height:6px;border-radius:6px;margi
 .viewer button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:14px;min-height:48px;min-width:56px;font-size:18px;font-weight:700;cursor:pointer}
 .viewer button:disabled{opacity:.3}
 .scard{border-left:8px solid var(--line)}.scard.ok{border-left-color:var(--ok);background:var(--ok);background:color-mix(in srgb,var(--ok) 13%,var(--card))}.scard.bad{border-left-color:var(--bad);background:var(--bad);background:color-mix(in srgb,var(--bad) 13%,var(--card))}.scard.re{border-left-color:#d98a00;background:#d98a00;background:color-mix(in srgb,#d98a00 13%,var(--card))}
-.scard .st{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.scard .big{font:800 24px/1.2 Nunito,sans-serif}.scard.ok .big{color:var(--ok)}.scard.bad .big{color:var(--bad)}.scard .sbtn{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.scard .st{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.scard .sr{display:inline-flex;align-items:center;gap:8px}.sph{min-width:44px;min-height:44px;padding:4px 8px;font:700 15px/1 Nunito,sans-serif;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;cursor:pointer}.scard .big{font:800 24px/1.2 Nunito,sans-serif}.scard.ok .big{color:var(--ok)}.scard.bad .big{color:var(--bad)}.scard .sbtn{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
 body:has(.viewer) .rpb{bottom:96px}button.kpi{padding:12px!important;font:inherit;color:inherit;text-align:left;cursor:pointer}button.kpi.on{outline:3px solid var(--ink)}
 .srow{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}.srow small{display:block;color:var(--mute)}.srow>b{white-space:nowrap}
 .viewer .stamp{font-size:13px;opacity:.8;text-align:center}
@@ -1655,7 +1655,7 @@ const soSaved=o=>D.entries.filter(e=>e.date===TD&&e.dept==='sor'&&e.v&&e.v.outle
 /* Sorting: one row per lorry + outlet today. Import lines for the same outlet on one lorry are added up.
    st: new = not checked · ok · bad = flagged · re = Import's count changed after it was checked */
 function sortRows(){const m=new Map();
- todayLog('imp').slice().reverse().forEach(e=>{const l=e.v.lorry,o=e.v.outlet,k=l+'|'+o,x=m.get(k)||{k,l,o,exp:0,imp:true};x.exp+=+e.v.BAGS||0;m.set(k,x)});
+ todayLog('imp').slice().reverse().forEach(e=>{const l=e.v.lorry,o=e.v.outlet,k=l+'|'+o,x=m.get(k)||{k,l,o,exp:0,imp:true,ph:[]};x.exp+=+e.v.BAGS||0;x.ph.push(...(e.ph||[]).filter(id=>{const p=PM(id);return p&&!gone(p)}));m.set(k,x)});
  Object.entries(D.sortv).forEach(([k,r])=>{if(!k.startsWith(TD+'|'))return;const [,l,o]=k.split('|'),kk=l+'|'+o;const x=m.get(kk)||{k:kk,l,o,exp:0,imp:false};x.r=r;m.set(kk,x)});
  return [...m.values()].map(x=>{const r=x.r;x.st=!r?'new':(+r.exp||0)!==x.exp?'re':+r.act===x.exp&&x.imp?'ok':'bad';return x})}
 const sortIn=(x,f)=>f==='todo'?x.st==='new'||x.st==='re':x.st===f;
@@ -1671,7 +1671,9 @@ function sortCard(x){const k=esc(x.k),ed=U.so_e===x.k;const b=(a,t,c)=>`<button 
   :x.st==='bad'?`<div class="big">⚑ ${L1('Actual','အမှန်')} ${esc(x.r.act)}${x.imp?' <span>('+sortDiff(x)+')</span>':''}</div><small>${sortWho(x)}</small>${ed?edit:`<div class="sbtn">${b('sortedit','✎ '+L1('Change','ပြင်မည်'))}${undo}</div>`}`
   :x.st==='re'?`<div><b>⚠ ${L1('Import changed, check again','သွင်းအရေအတွက် ပြောင်းသွားသည်၊ ပြန်စစ်ပါ')}</b><br>${L1('Import was','ယခင် သွင်း')} ${esc(x.r.exp!=null?x.r.exp:0)} → <b>${x.exp}</b> · ${L1('Sorting counted','Sorting ရေတွက်')} <b>${esc(x.r.act)}</b></div><small>${sortWho(x)}</small>${ed?edit:first}${ed?'':`<div class="sbtn">${undo}</div>`}`
   :ed?edit:first;
- return `<div class="card2 scard ${x.st} notr" data-sk="${k}" style="display:grid;gap:8px"><div class="st"><b>${esc(x.o)}</b><span>${x.imp?imp:L1('Not on import list','သွင်းစာရင်းတွင် မရှိ')}</span></div>${body}</div>`}
+ /* Import's photos stay out of the way: a small camera button opens them in the viewer */
+ const np=(x.ph||[]).length,cam=np?`<button type="button" class="sph" data-a="view" data-k="${GR.push(x.ph)-1}" data-v="0" aria-label="${L1('See Import photo','သွင်း ဓာတ်ပုံ ကြည့်ရန်')}">📷${np>1?' '+np:''}</button>`:'';
+ return `<div class="card2 scard ${x.st} notr" data-sk="${k}" style="display:grid;gap:8px"><div class="st"><b>${esc(x.o)}</b><span class="sr">${cam}<span>${x.imp?imp:L1('Not on import list','သွင်းစာရင်းတွင် မရှိ')}</span></span></div>${body}</div>`}
 function sortSave(k,act,extra){const [l,o]=k.split('|'),x=sortRows().find(r=>r.k===k),exp=x?x.exp:0,ok=!!(x&&x.imp)&&act===exp;
  D.sortv[TD+'|'+k]={exp,act,ok,by:me.name,at:hhmm()};sortPut(l,o,{exp,act,ok,...(extra||(x&&!x.imp)?{extra:true}:{})});U.so_e=null;delete U['so_n_'+k];closeNP();
  toast(ok?L1(o+' verified',o+' စစ်ပြီး'):L1(`${o} flagged · import ${exp} vs ${act}`,`${o} အမှတ်အသားပြပြီး · သွင်း ${exp} · အမှန် ${act}`));render()}

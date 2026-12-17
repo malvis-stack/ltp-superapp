@@ -131,3 +131,4 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Figment in packing: the lists hold "NEIL ROAD", the client holds "FIGMENT - NEIL ROAD"; `outClient` fell back to Fitness First. It now also matches a client's outlet without the client-name prefix.
 - "node to be removed is no longer a child": a field's change event asked for a render inside a render. `render()` now queues the second one.
 - "Script error." with no details: raised outside our code (phone-browser script); no longer logged. supabase-js loads with crossorigin so its own errors carry details.
+- Sorting cards: a small 📷 button (with a count if more than one) appears only when Import took a photo for that lorry + outlet; tapping opens it in the viewer. No picture is loaded until it is tapped.
