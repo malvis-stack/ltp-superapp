@@ -124,3 +124,10 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Now one row per lorry + outlet per day: picking one that is saved loads its numbers ("Editing … saved by …"), the button becomes Update entry, and Update changes that row (logged in edit_history) and removes any extra rows for it. Photos from all of them are kept.
 - Undo (on the form and on every row of Today's import) marks the row void after a confirm; duplicates are highlighted ⚠.
 - supabase/014_import_edit.sql: any active staff may fix/undo Import rows (shared work, like checks in 013). Until it is run, only the person who keyed a row or a Supervisor+ can change it; others get "only a supervisor can change what someone else entered".
+
+## p29 — 18 Dec 2026: problem reports of 10–11 Dec
+- Pre-sort / Post-sort photos missing from Photos the same day (10 and 11 Dec): `loadToday` read every Sorting row in `checks` as a lorry + outlet row, so the checklists vanished at the next refresh (and showed as a stray "pre / _all" sorting row). `sorSec()` now tells the two apart. The photos were always saved and in Drive.
+- A checklist sent twice in a day (two shifts) overwrote the first round's photo list; rounds are now added together, and the name/time shown is the latest round's.
+- Figment in packing: the lists hold "NEIL ROAD", the client holds "FIGMENT - NEIL ROAD"; `outClient` fell back to Fitness First. It now also matches a client's outlet without the client-name prefix.
+- "node to be removed is no longer a child": a field's change event asked for a render inside a render. `render()` now queues the second one.
+- "Script error." with no details: raised outside our code (phone-browser script); no longer logged. supabase-js loads with crossorigin so its own errors carry details.

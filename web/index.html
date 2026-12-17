@@ -394,7 +394,7 @@ body:has(.viewer) .rpb{bottom:96px}button.kpi{padding:12px!important;font:inheri
  window.addEventListener('load',function(){setTimeout(function(){var r=document.getElementById('root');if(r&&!r.innerHTML)tooOld(window.supabase?'did not start':'could not load the database library')},8000)});
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
 {
@@ -612,7 +612,7 @@ const PM=id=>PMETA[id]||D.photos.find(p=>p.id===id);
 const subOf=m=>m.sub||(m.dept==='cln'&&m.what.includes(' · ')?m.what.split(' · ').slice(1).join(' · '):m.what.split(' · ')[0]);
 const sessOf=m=>{const p=m.what.split(' · ');const x=p[p.length-1];return ['AM','PM','3RD'].includes(x)?x:''};
 /* which client a packing outlet belongs to: exact outlet code first, then the client name at the start (COLIWOO MR, EVOLVE ORCHARD), then SportSG codes */
-const outClient=o=>{const U_=String(o).toUpperCase();const c=D.clients.find(c=>c.outlets.includes(o)&&!(c.key==='COLIWOO'&&o==='AS'))||D.clients.find(c=>U_.startsWith(c.name.toUpperCase().split(' ')[0]+' '))||(/^(NDC|JNDC|SPORTSG)/.test(U_)?cl('SPORTSG'):null)||cl('FITNESSFIRST');return c?c.name:'Fitness First'};
+const outClient=o=>{const U_=String(o).toUpperCase();const c=D.clients.find(c=>c.outlets.includes(o)&&!(c.key==='COLIWOO'&&o==='AS'))||D.clients.find(c=>U_.startsWith(c.name.toUpperCase().split(' ')[0]+' '))||D.clients.find(c=>{const f=c.name.toUpperCase().split(' ')[0];return c.outlets.some(x=>{const X=String(x).toUpperCase();return X.startsWith(f)&&X.slice(f.length).replace(/^[\s\-–—:·]+/,'')===U_})})||(/^(NDC|JNDC|SPORTSG)/.test(U_)?cl('SPORTSG'):null)||cl('FITNESSFIRST');return c?c.name:'Fitness First'};
 const ffName=()=>(cl(ffKey())||{}).name;
 const isFFo=o=>outClient(o)===ffName();
 const sessFor=o=>isFFo(o)?((cl(ffKey())||{}).sessions||[]).filter(x=>x!=='3RD'||D.cfg.thirdOutlets.includes(o)):[];
@@ -643,9 +643,12 @@ function dayPhotos(d){if(d<addDays(TD,-1)){if(PDAY[d]===undefined&&me)loadPhotoD
  D.entries.filter(e=>(e.dd||e.date)===d&&e.dept==='pck').forEach(e=>packIds(e).forEach(id=>out.push(id)));
  D.entries.filter(e=>e.date===d&&(e.dept==='imp'||e.dept==='sor')).forEach(e=>(e.ph||[]).forEach(id=>{if(PM(id))out.push(id)}));
  D.dos.filter(x=>x.date===d&&!x.void).forEach(x=>{const c=cl(x.client);recIds({ids:x.ph},{kind:'do',dept:'do',label:(c?c.name:x.client)+' · '+x.outlet,what:(x.amended?'AMENDED DO ':'DO ')+(x.doNo||'')+(x.session?' · '+x.session:''),date:d,at:x.at,by:x.by,path:c&&c.folder},x.ph&&x.ph.length?undefined:1).forEach(id=>out.push(id))});
- 
+ /* a checklist sent twice in a day (two shifts) keeps the photos of every round */
+ const seen=new Set(out);D.photos.forEach(m=>{if(m.date===d&&m.kind==='task'&&!seen.has(m.id)&&((dp(m.dept)||{secs:[]}).secs.some(x=>String(m.what||'').startsWith(x.title))))out.push(m.id)});
  return byTime(out)}
 /* newest first; a photo id with no saved details (row missing or not loaded) is left out instead of crashing every screen that lists photos */
+/* Sorting saves two things in `checks`: its checklists (pre-sort, post-sort…) and one row per lorry + outlet. Only the second belongs in D.sortv. */
+const sorSec=id=>(dp('sor')||{secs:[]}).secs.some(x=>x.id===id);
 function byTime(ids){return ids.filter(id=>PM(id)).sort((a,b)=>tkey(PM(b).at)-tkey(PM(a).at))}
 /* older days in the demo get made-up photos so the Photos screen can be tried */
 function sampleDay(d){let h=0;for(const c of d)h=(h*31+c.charCodeAt(0))%9973;const out=[];const rn=()=>(h=(h*7919+17)%9973)/9973;
@@ -1368,7 +1371,7 @@ function viewFail(e){console.error(e);logFail(e,tab);return `<section class="pan
 const FAILED=new Set();
 function logFail(e,where){try{const msg=String(e&&e.message||e).slice(0,300);const k=where+'|'+msg;if(!me||FAILED.has(k))return;FAILED.add(k);
  SB.from('problems').insert({screen:String(where||''),note:'[Automatic] App error: '+msg+'\n'+String(e&&e.stack||'').split('\n').slice(1,4).join('\n')+'\n'+navigator.userAgent.slice(0,120)}).then(()=>{},()=>{})}catch(_){}}
-window.addEventListener('error',e=>logFail(e.error||e.message,'tap: '+tab));window.addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/fetch|network|load failed|abort/i.test(String(r.message||r)))return;logFail(r,'background: '+tab)});
+window.addEventListener('error',e=>{if(!e.error&&/^Script error/.test(e.message||''))return;logFail(e.error||e.message,'tap: '+tab)});window.addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/fetch|network|load failed|abort/i.test(String(r.message||r)))return;logFail(r,'background: '+tab)});
 /* Pen tool: draw or circle on a photo before it is saved (like WhatsApp). Works with finger or mouse; Done replaces the photo. */
 function markup(id){const src=PH[id];if(!src)return;const im=new Image();im.onload=()=>{
  const W=im.width,H=im.height,box=document.createElement('div');box.className='mk';
@@ -1399,7 +1402,15 @@ async function savePhoto(m){const o=PBLOB[m.id];let b=o&&o.b;if(!b)b=await phBlo
  catch(e){if(e&&e.name==='AbortError')return}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast(L1('Saved to Downloads','Downloads ထဲ သိမ်းပြီး'))}
  catch(e){toast(L1('Could not save. Press and hold the photo, then Save.','မသိမ်းနိုင်ပါ။ ဓာတ်ပုံကို ဖိထားပြီး Save ကို နှိပ်ပါ။'))}}
+/* Replacing the screen while someone is typing makes the browser fire that field's change event, which asks for another render in the
+   middle of this one and fails. The second request waits until the first is finished. */
+let inRender=0,renderAgain=0;
 function render(keep=true){
+ if(inRender){renderAgain=1;return}
+ inRender=1;try{render1(keep)}finally{inRender=0}
+ if(renderAgain){renderAgain=0;setTimeout(()=>render(),0)}
+}
+function render1(keep){
  const y=window.scrollY;
  if(!me){if(RHOST){RHOST.remove();RHOST=null}login();return}
  const t=TABS.find(x=>x[0]===tab&&x.length>1);if(!t||!can(t[2]))tab='home';
@@ -1479,7 +1490,7 @@ const A={
   D.entries=D.entries.filter(x=>!((x.dd||x.date)===deliveryDate()&&x.dept==='pck'&&(x.v.session||'')===ps&&x.v.outlet===o));const pe={id:old?old.id:uid(),dept:'pck',date:old?old.date:TD,dd:deliveryDate(),time:hhmm(),by:me.name,v:{...v,photos:ids.length},ph:ids,phn};D.entries.push(pe);old?fixEntry(pe):putEntry(pe);
   const outs=packOuts(outClient(o));const doneSet=new Set(D.entries.filter(x=>(x.dd||x.date)===deliveryDate()&&x.dept==='pck'&&(x.v.session||'')===ps).map(x=>x.v.outlet));const nx=outs.slice(outs.indexOf(o)+1).concat(outs).find(x=>!doneSet.has(x));
   toast(o+' saved'+(nx?' · next '+nx:' · all outlets done'));if(nx)A.pickpk(nx);else{U.pk_o=undefined;clr('pk_n_');render()}},
- secsubmit(v,k){const d=dp(k),s=d.secs.find(x=>x.id===v);const u='ck|'+k+'|'+v+'|';if(s.perItem){const key=TD+'|'+k+'|'+v;const rec=D.secs[key]&&D.secs[key].items?D.secs[key]:{items:{},ids:[]};let n=0;s.items.forEach((t,i)=>{if(U[u+i]&&!rec.items[i]){const ids=commit(u+'p'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+t,sub:t});rec.items[i]={by:me.name,at:hhmm(),ids};rec.ids=[...(rec.ids||[]),...ids];ckPut(k,v,'i'+i,{text:t},ids);n++}});rec.by=me.name;rec.at=hhmm();rec.photos=rec.ids.length;D.secs[key]=rec;clr(u);save();toast(n+' task'+(n>1?'s':'')+' submitted');render();return}const ids=[];s.items.forEach((t,i)=>ids.push(...commit(u+'p'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+t,sub:t})));s.photos.forEach((p,i)=>ids.push(...commit(u+'ph'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+p})));D.secs[TD+'|'+k+'|'+v]={by:me.name,at:hhmm(),photos:ids.length,ids};ckPut(k,v,'_all',{},ids);clr('ck|'+k+'|'+v+'|');toast(s.title+' submitted');render()},
+ secsubmit(v,k){const d=dp(k),s=d.secs.find(x=>x.id===v);const u='ck|'+k+'|'+v+'|';if(s.perItem){const key=TD+'|'+k+'|'+v;const rec=D.secs[key]&&D.secs[key].items?D.secs[key]:{items:{},ids:[]};let n=0;s.items.forEach((t,i)=>{if(U[u+i]&&!rec.items[i]){const ids=commit(u+'p'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+t,sub:t});rec.items[i]={by:me.name,at:hhmm(),ids};rec.ids=[...(rec.ids||[]),...ids];ckPut(k,v,'i'+i,{text:t},ids);n++}});rec.by=me.name;rec.at=hhmm();rec.photos=rec.ids.length;D.secs[key]=rec;clr(u);save();toast(n+' task'+(n>1?'s':'')+' submitted');render();return}const ids=[];s.items.forEach((t,i)=>ids.push(...commit(u+'p'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+t,sub:t})));s.photos.forEach((p,i)=>ids.push(...commit(u+'ph'+i,{kind:'task',dept:k,label:d.name,what:s.title+' · '+p})));const was=D.secs[TD+'|'+k+'|'+v];if(was&&was.ids)ids.unshift(...was.ids.filter(x=>!ids.includes(x)));D.secs[TD+'|'+k+'|'+v]={by:me.name,at:hhmm(),photos:ids.length,ids};ckPut(k,v,'_all',{},ids);clr('ck|'+k+'|'+v+'|');toast(s.title+' submitted');render()},
  slot(t,k){const [d,s]=k.split('|');const sec=dp(d).secs.find(x=>x.id===s);const r0=D.slots[TD+'|'+k+'|'+t];if(r0){const ids=recIds(r0,{kind:'task',dept:d,label:dp(d).name,what:sec.title+' · '+t,date:TD,at:r0.at,by:r0.by});if(ids.length){openViewer(ids,0);return}toast((r0.val?r0.val.join(' / ')+' · ':'')+r0.by+' · '+r0.at);return}
   if(sec.rec==='tick'){D.slots[TD+'|'+k+'|'+t]={by:me.name,at:hhmm(),val:null};ckPut(d,s,t,{val:null});render();return}
   if(sec.rec==='photo'){U.sp_k=k;U.sp_t=t;delete PEND.slotm;U.sp_max=sec.n;U.sp_title=sec.title;openModal('slotph');return}
@@ -1807,8 +1818,8 @@ async function loadToday(){
  const doneHere=new Set(OUT.filter(o=>o.t==='dryer_loads'&&o.op==='update').map(o=>o.v));
  D.dry=[...dl.filter(r=>!wD.has(r.id)&&!doneHere.has(r.id)).map(r=>{const due=Date.parse(r.due_at);return {id:r.id,dryer:r.dryer,item:(r.items||[]).join(' + '),session:r.session||'',start:tOf(r.started_at),by:nmOf(r.by),mins:Math.round((due-Date.parse(r.started_at))/60000),due:tOf(due),dueAt:due,rang:(D.dry.find(x=>x.id===r.id)||{}).rang}}),...D.dry.filter(x=>wD.has(x.id)&&!doneHere.has(x.id))];
  D.sortv={};const secs={},slots={};
- ck.forEach(r=>{const base={by:nmOf(r.by),at:tOf(r.created_at)},ids=r.photo_ids||[];
-  if(r.dept==='sor'){if((r.value||{}).undone)return;D.sortv[r.work_date+'|'+r.section+'|'+r.item]={...(r.value||{}),by:nmOf(r.amended_by||r.by),at:tOf(r.amended_at||r.created_at)};return}
+ ck.forEach(r=>{const all=r.item==='_all',base={by:nmOf(all&&r.amended_by||r.by),at:tOf(all&&r.amended_at||r.created_at)},ids=r.photo_ids||[];
+  if(r.dept==='sor'&&!sorSec(r.section)){if((r.value||{}).undone)return;D.sortv[r.work_date+'|'+r.section+'|'+r.item]={...(r.value||{}),by:nmOf(r.amended_by||r.by),at:tOf(r.amended_at||r.created_at)};return}
   const sec=(dp(r.dept)||{secs:[]}).secs.find(x=>x.id===r.section);if(!sec)return;
   if(sec.t==='slots'){slots[r.work_date+'|'+r.dept+'|'+r.section+'|'+r.item]={...base,val:(r.value||{}).val==null?null:(r.value||{}).val,photos:ids.length,ids};return}
   const key=r.work_date+'|'+r.dept+'|'+r.section;
@@ -1816,7 +1827,7 @@ async function loadToday(){
   const rec=secs[key]=secs[key]||{items:{},ids:[]};rec.items[r.item.slice(1)]={...base,ids};rec.ids=[...rec.ids,...ids];rec.photos=rec.ids.length;rec.by=base.by;rec.at=base.at});
  const wC=new Set(OUT.filter(o=>o.t==='checks').map(o=>o.row.work_date+'|'+o.row.dept+'|'+o.row.section));
  Object.entries(D.secs).forEach(([k,v])=>{if(wC.has(k)&&!secs[k])secs[k]=v});Object.entries(D.slots).forEach(([k,v])=>{if(wC.has(k.split('|').slice(0,3).join('|'))&&!slots[k])slots[k]=v});
- OUT.filter(o=>o.t==='checks'&&o.row&&o.row.dept==='sor').forEach(({row,at})=>{const k=row.work_date+'|'+row.section+'|'+row.item;if(row.value.undone)delete D.sortv[k];else D.sortv[k]={...row.value,by:me.name,at:tOf(at)}});
+ OUT.filter(o=>o.t==='checks'&&o.row&&o.row.dept==='sor'&&!sorSec(o.row.section)).forEach(({row,at})=>{const k=row.work_date+'|'+row.section+'|'+row.item;if(row.value.undone)delete D.sortv[k];else D.sortv[k]={...row.value,by:me.name,at:tOf(at)}});
  D.secs=secs;D.slots=slots;
  const wP=new Set(OUT.filter(o=>o.op==='photo').map(o=>o.id));
  D.photos=[...ph.map(r=>({id:r.id,kind:r.kind,dept:r.dept,label:r.label,what:r.what,sub:r.sub,date:r.photo_date,upDate:String(r.created_at).slice(0,10),at:tOf(r.created_at),by:nmOf(r.by),taken:r.taken_at,drive:r.drive_status==='saved'?'Saved':'Waiting'})).filter(m=>!wP.has(m.id)),...D.photos.filter(m=>wP.has(m.id))];
