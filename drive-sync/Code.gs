@@ -374,8 +374,9 @@ function syncDoResults_(ctx, report) {
   const since = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), TZ, 'yyyy-MM-dd');
   const dos = sb_('dos?select=*&state=eq.reading&void=eq.false&do_date=gte.' + since + '&order=do_date.desc,created_at.desc&limit=1000');
   if (!dos.length) return;
+  // 40 ids per request: Apps Script refuses web addresses over about 2,000 characters (150 at once is what stopped this on 10 Dec)
   const ph = {}, ids = dos.filter(d => d.photo_id).map(d => d.photo_id);
-  for (let i = 0; i < ids.length; i += 100) sb_('photos?select=id,drive_path&id=in.(' + ids.slice(i, i + 100).join(',') + ')').forEach(p => ph[p.id] = p.drive_path || '');
+  for (let i = 0; i < ids.length; i += 40) sb_('photos?select=id,drive_path&id=in.(' + ids.slice(i, i + 40).join(',') + ')').forEach(p => ph[p.id] = p.drive_path || '');
   const books = {}, tally = (k, d) => { if (!report) return; report.why[k] = (report.why[k] || 0) + 1; if (d && (report.eg[k] || []).length < 3) (report.eg[k] = report.eg[k] || []).push(d.client + ' ' + d.outlet + ' ' + d.do_date); };
   let done = 0, skipped = 0;
   for (const d of dos) {

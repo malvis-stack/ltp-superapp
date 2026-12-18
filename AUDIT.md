@@ -135,6 +135,7 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 
 ## p30 — 18 Dec 2026: DOs stuck on "Reading" since 10 Dec
 - The DO reader read every DO (Imperial: every outlet 1–18 Dec in its tracker, photo links identical to the app's), but nothing was copied back into the app after the DOs uploaded on 9 Dec ~23:45. 445 DOs "Reading" (FF 241, Imperial 61, Evolve 30, Pure 28, Coliwoo 26…). Clarins (bags, different path) still fine.
-- `syncDoResults_` took the 150 OLDEST "reading" DOs every run, opened each tracker book once per outlet, ignored failed PATCHes (sbPatch_ muted errors), and gave up silently. Rewritten: newest first, up to 1000, 2-minute budget per run, books opened once per run, a DO not found waits 30 min before it is tried again, PATCH errors are logged.
+- Root cause (Apps Script log, 18 Dec): "Limit Exceeded: URLFetch URL Length" — the photo lookup put every waiting DO's photo id in one URL; past ~55 waiting DOs (10 Dec) it threw on every run. Now 40 ids per request (~1,565 characters).
+- Also: `syncDoResults_` took the 150 OLDEST "reading" DOs every run, opened each tracker book once per outlet, ignored failed PATCHes (sbPatch_ muted errors), and gave up silently. Rewritten: newest first, up to 1000, 2-minute budget per run, books opened once per run, a DO not found waits 30 min before it is tried again, PATCH errors are logged.
 - `checkDoResults()` (run from the editor) copies what it can and logs how many DOs are waiting for each reason, with examples.
 - Needs: paste the new drive-sync/Code.gs into the LTP Drive Sync Apps Script project.
