@@ -364,40 +364,60 @@ function matchOutlet_(ctx, appClient, appOutlet) {
   const hits = ctx.ocr.outlets.filter(o => o.tokens.indexOf(t) > -1);
   return hits.find(o => same(o.client)) || hits.find(o => oc[o.client] && home.indexOf(idOf_(oc[o.client].folder)) > -1) || null;
 }
-function syncDoResults_(ctx) {
-  if (!ctx.ocr.outlets.length) return;
+/* DOs still "Reading" in the app → the reader's result, if its tracker row is there yet.
+   Newest first, so a pile of old DOs the reader will never have (wrong outlet, photo skipped) can no longer hold up
+   today's. A DO not found is left alone for 30 minutes. Each run stops after 2 minutes; the next run carries on.
+   Tracker books are opened once per run, not once per outlet. */
+function syncDoResults_(ctx, report) {
+  if (!ctx.ocr.outlets.length) { if (report) report.why['DO OCR CONTROL could not be read'] = 1; return; }
+  const t0 = Date.now(), budget = report ? 330000 : 120000, cache = CacheService.getScriptCache();
   const since = Utilities.formatDate(new Date(Date.now() - 40 * 86400000), TZ, 'yyyy-MM-dd');
-  const dos = sb_('dos?select=*&state=eq.reading&void=eq.false&do_date=gte.' + since + '&order=do_date.asc&limit=150');
+  const dos = sb_('dos?select=*&state=eq.reading&void=eq.false&do_date=gte.' + since + '&order=do_date.desc,created_at.desc&limit=1000');
   if (!dos.length) return;
-  const ids = dos.filter(d => d.photo_id).map(d => d.photo_id);
-  const ph = {};
-  if (ids.length) sb_('photos?select=id,drive_path&id=in.(' + ids.join(',') + ')').forEach(p => ph[p.id] = p.drive_path || '');
-  const books = {};
-  dos.forEach(d => {
+  const ph = {}, ids = dos.filter(d => d.photo_id).map(d => d.photo_id);
+  for (let i = 0; i < ids.length; i += 100) sb_('photos?select=id,drive_path&id=in.(' + ids.slice(i, i + 100).join(',') + ')').forEach(p => ph[p.id] = p.drive_path || '');
+  const books = {}, tally = (k, d) => { if (!report) return; report.why[k] = (report.why[k] || 0) + 1; if (d && (report.eg[k] || []).length < 3) (report.eg[k] = report.eg[k] || []).push(d.client + ' ' + d.outlet + ' ' + d.do_date); };
+  let done = 0, skipped = 0;
+  for (const d of dos) {
+    if (Date.now() - t0 > budget) { tally('not reached this run (time)', d); continue; }
+    if (!report && cache.get('dr_' + d.id)) { skipped++; continue; }
     try {
-      const url = ph[d.photo_id] || '';
-      const fileId = idOf_(url);
-      if (!fileId) return;                                    // not in Drive yet
+      const fileId = idOf_(ph[d.photo_id] || '');
+      if (!fileId) { tally('photo not in Drive yet', d); continue; }
       const hit = matchOutlet_(ctx, d.client, d.outlet);
       const oc = hit && ctx.ocr.clients[hit.client];
-      if (!oc) return;
+      if (!oc) { tally('outlet not in DO OCR CONTROL', d); cache.put('dr_' + d.id, '1', 1800); continue; }
       const [y, m] = d.do_date.split('-').map(Number);
-      // the reader files by the date written on the form, so look in this month and next
+      let row = null;
+      // the reader files by the date written on the form, so look in this month, then next and last
       for (const [yy, mm] of [[y, m], m === 12 ? [y + 1, 1] : [y, m + 1], m === 1 ? [y - 1, 12] : [y, m - 1]]) {
-        const row = trackerRow_(books, oc, hit.code, yy, mm, fileId);
-        if (!row) continue;
-        const app = ctx.client[d.client] || {};
-        const appItems = app.items || [];
-        const toApp = name => appItems.find(i => norm_(i) === norm_(name)) || appItems.find(i => norm_(name).indexOf(norm_(i)) === 0 || norm_(i).indexOf(norm_(name)) === 0) || name;
-        const pack = arr => { const o = {}; (arr || []).forEach((q, i) => { if (q !== '' && q != null && row.items[i]) o[toApp(row.items[i])] = (o[toApp(row.items[i])] || 0) + (+q || 0); }); return o; };
-        const ocr = pack(row.factory && row.factory.length ? row.factory : row.cells);
-        const patch = { state: 'read', do_no: row.doNo || '', conf: row.conf, ocr: ocr };
-        if (oc.type === 'A' && row.second && row.second.length) patch.driver = pack(row.second);
-        sbPatch_('dos?id=eq.' + d.id, patch);
-        break;
+        row = trackerRow_(books, oc, hit.code, yy, mm, fileId);
+        if (row) break;
       }
-    } catch (e) { console.error('DO result ' + d.id + ': ' + e); }
-  });
+      if (!row) { tally('not in the reader\'s tracker yet', d); cache.put('dr_' + d.id, '1', 1800); continue; }
+      const appItems = (ctx.client[d.client] || {}).items || [];
+      const toApp = name => appItems.find(i => norm_(i) === norm_(name)) || appItems.find(i => norm_(name).indexOf(norm_(i)) === 0 || norm_(i).indexOf(norm_(name)) === 0) || name;
+      const pack = arr => { const o = {}; (arr || []).forEach((q, i) => { if (q !== '' && q != null && row.items[i]) o[toApp(row.items[i])] = (o[toApp(row.items[i])] || 0) + (+q || 0); }); return o; };
+      const patch = { state: 'read', do_no: row.doNo || '', conf: row.conf, ocr: pack(row.factory && row.factory.length ? row.factory : row.cells) };
+      if (oc.type === 'A' && row.second && row.second.length) patch.driver = pack(row.second);
+      sbPatchOk_('dos?id=eq.' + d.id, patch);
+      done++; tally('copied to the app');
+    } catch (e) { console.error('DO result ' + d.id + ': ' + e); tally('error: ' + String(e.message || e).slice(0, 120), d); }
+  }
+  console.log('DO results: ' + done + ' copied, ' + skipped + ' waiting their 30 minutes, ' + dos.length + ' reading, ' + Math.round((Date.now() - t0) / 1000) + ' s');
+}
+/* Run from the editor: copies what it can now and logs why each other DO is still "Reading". */
+function checkDoResults() {
+  const report = { why: {}, eg: {} };
+  syncDoResults_(context_(), report);
+  Object.keys(report.why).forEach(k => Logger.log(report.why[k] + ' × ' + k + (report.eg[k] ? '   e.g. ' + report.eg[k].join(' | ') : '')));
+  if (!Object.keys(report.why).length) Logger.log('Nothing is waiting: every DO has its reading.');
+}
+function sbPatchOk_(path, body) {
+  const c = cfg_();
+  const r = UrlFetchApp.fetch(c.url + '/rest/v1/' + path, { method: 'patch', contentType: 'application/json', payload: JSON.stringify(body),
+    headers: { apikey: c.key, Prefer: 'return=minimal' }, muteHttpExceptions: true });
+  if (r.getResponseCode() >= 300) throw new Error('Supabase ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
 }
 /* finds the tracker row whose Factory Photo link is this file */
 function trackerRow_(books, oc, code, y, m, fileId) {
@@ -405,11 +425,15 @@ function trackerRow_(books, oc, code, y, m, fileId) {
   const key = title + '|' + code;
   if (!(key in books)) {
     books[key] = null;
-    let ss = null;
-    try {
-      const it = DriveApp.getFolderById(idOf_(oc.folder) || oc.folder).getFilesByName(title);
-      while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) { ss = SpreadsheetApp.openById(f.getId()); break; } }
-    } catch (e) {}
+    const bk = 'book|' + title + '|' + (idOf_(oc.folder) || oc.folder);
+    if (!(bk in books)) {
+      books[bk] = null;
+      try {
+        const it = DriveApp.getFolderById(idOf_(oc.folder) || oc.folder).getFilesByName(title);
+        while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) { books[bk] = SpreadsheetApp.openById(f.getId()); break; } }
+      } catch (e) {}
+    }
+    const ss = books[bk];
     const tab = ss && ss.getSheetByName(code);
     if (tab && tab.getLastRow() >= 7) books[key] = { head: tab.getRange(6, 1, 1, tab.getLastColumn()).getValues()[0], rows: tab.getRange(7, 1, tab.getLastRow() - 6, tab.getLastColumn()).getValues() };
   }

@@ -132,3 +132,9 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - "node to be removed is no longer a child": a field's change event asked for a render inside a render. `render()` now queues the second one.
 - "Script error." with no details: raised outside our code (phone-browser script); no longer logged. supabase-js loads with crossorigin so its own errors carry details.
 - Sorting cards: a small 📷 button (with a count if more than one) appears only when Import took a photo for that lorry + outlet; tapping opens it in the viewer. No picture is loaded until it is tapped.
+
+## p30 — 18 Dec 2026: DOs stuck on "Reading" since 10 Dec
+- The DO reader read every DO (Imperial: every outlet 1–18 Dec in its tracker, photo links identical to the app's), but nothing was copied back into the app after the DOs uploaded on 9 Dec ~23:45. 445 DOs "Reading" (FF 241, Imperial 61, Evolve 30, Pure 28, Coliwoo 26…). Clarins (bags, different path) still fine.
+- `syncDoResults_` took the 150 OLDEST "reading" DOs every run, opened each tracker book once per outlet, ignored failed PATCHes (sbPatch_ muted errors), and gave up silently. Rewritten: newest first, up to 1000, 2-minute budget per run, books opened once per run, a DO not found waits 30 min before it is tried again, PATCH errors are logged.
+- `checkDoResults()` (run from the editor) copies what it can and logs how many DOs are waiting for each reason, with examples.
+- Needs: paste the new drive-sync/Code.gs into the LTP Drive Sync Apps Script project.
