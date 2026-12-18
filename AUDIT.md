@@ -139,3 +139,8 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Also: `syncDoResults_` took the 150 OLDEST "reading" DOs every run, opened each tracker book once per outlet, ignored failed PATCHes (sbPatch_ muted errors), and gave up silently. Rewritten: newest first, up to 1000, 2-minute budget per run, books opened once per run, a DO not found waits 30 min before it is tried again, PATCH errors are logged.
 - `checkDoResults()` (run from the editor) copies what it can and logs how many DOs are waiting for each reason, with examples.
 - Needs: paste the new drive-sync/Code.gs into the LTP Drive Sync Apps Script project.
+
+## p31 · 19 Dec — DO reader: 3rd-trip driver photos filed as TOP UP
+- The DO OCR Pipeline's prompt said a DO is a top up "if it is marked as a second or special delivery for that day". Every 3rd-trip form fits that, so each 3rd-trip driver photo got its own "TOP UP 3RD" row and the trip was billed twice (FF ORQ Dec: 14 trips).
+- Fix (do-reader/Code.gs, the full reader script now kept in the repo): top up only when TOP UP / NEW STOCK / ADDITIONAL / EXTRA is written; plus `looksLikeTopUp_` — a driver "top up" whose trip row has no driver photo yet and the same DO number is the normal driver photo.
+- Clean-up: do-reader/FixTopUps.gs `fixTopUpTrips()` moves those photos back and deletes the duplicate rows (this month and last, all clients). Tested on the ORQ tab: 14 moved, the real 10 Dec PM top up kept.
