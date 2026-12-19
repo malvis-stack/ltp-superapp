@@ -556,6 +556,8 @@ async function loadAll(){
  R.forEach(r=>{if(r.error)throw r.error});const [cfg,cl,dp,st,sk,mn,i18,ws]=R.map(r=>r.data);
  cfg.forEach(r=>D.cfg[r.key]=r.value);
  D.clients=cl.filter(c=>c.active).map(c=>({key:c.key,name:c.name,type:c.type,bags:c.bags,sku:c.sku,stain:c.stain,tc:c.tc,sessions:c.sessions||[],folder:c.folder,outlets:c.outlets||[],items:c.items||[],...(c.extra||{})}));
+ /* the session client must be a client with sessions; a stale value (it was ALANGKAAR) is corrected here and stored at the next settings save */
+ if(D.cfg.ffClient!==ffKey())D.cfg.ffClient=ffKey();
  D.depts=dp.map(d=>({id:d.id,name:d.name,log:d.log||null,secs:d.secs||[]}));
  D.staff=st.map(x=>({id:x.id,name:x.name,role:x.role,active:x.active,left:x.left_at||false,roster:x.roster}));
  D.cfg.rosterUsers=D.staff.filter(x=>x.roster).map(x=>x.name);
@@ -617,6 +619,11 @@ const ffName=()=>(cl(ffKey())||{}).name;
 const isFFo=o=>outClient(o)===ffName();
 const sessFor=o=>isFFo(o)?((cl(ffKey())||{}).sessions||[]).filter(x=>x!=='3RD'||D.cfg.thirdOutlets.includes(o)):[];
 const psess=o=>isFFo(o)?U.pk_s:'';
+/* Import trip: FF outlets need AM / PM (3RD only for thirdOutlets); every other outlet has none */
+const imSes=()=>{const L=sessFor(U.im_o);return L.length&&L.includes(U.im_s)?U.im_s:''};
+const imLab=e=>e.v.outlet+(e.v.session?' '+e.v.session:'');
+/* rows for this lorry + outlet + trip; an FF row saved before trips existed (no trip) is picked up and given the trip */
+const imSame=(rows,l,o,s)=>{const m=rows.filter(e=>e.v.lorry===l&&e.v.outlet===o&&(e.v.session||'')===s);return m.length||!s?m:rows.filter(e=>e.v.lorry===l&&e.v.outlet===o&&!e.v.session)};
 const clientOf=m=>m.kind==='do'?m.label.split(' · ')[0]:outClient(m.label);
 const outOf=m=>m.kind==='do'?m.label.split(' · ').slice(1).join(' · '):m.label;
 const KIND={task:'Task photo',packing:'Packing photo',do:'DO photo'};
@@ -808,16 +815,19 @@ const todayLog=id=>D.entries.filter(e=>e.date===TD&&e.dept===id).slice().reverse
 const LOGS={
  import(){const f=D.cfg.importFields;const done=todayLog('imp');const onL=done.filter(e=>e.v.lorry===U.im_l);
   /* one row per lorry + outlet per day: picking one that is already saved loads it for editing */
-  const same=U.im_l&&U.im_o?done.filter(e=>e.v.lorry===U.im_l&&e.v.outlet===U.im_o):[];const ex=same[0];
+  const sL=U.im_o?sessFor(U.im_o):[],needS=sL.length>0,curS=imSes(),ready=U.im_l&&U.im_o&&(!needS||curS);
+  const same=ready?imSame(done,U.im_l,U.im_o,curS):[];const ex=same[0];
   if(ex&&U.im_pf!==ex.id){f.forEach(x=>U['im_n_'+x]=String(ex.v[x]==null?'':ex.v[x]));U.im_pf=ex.id}else if(!ex&&U.im_pf){clr('im_n_');U.im_pf=null}
-  const nOf=(l,o)=>done.filter(e=>e.v.lorry===l&&e.v.outlet===o).length;
+  const nOf=(l,o,s)=>done.filter(e=>e.v.lorry===l&&e.v.outlet===o&&(e.v.session||'')===(s||'')).length;
+  const tile=o=>{const fs=sessFor(o),hit=onL.filter(e=>e.v.outlet===o&&(!fs.length||!U.im_s||(e.v.session||'')===U.im_s));if(!hit.length)return '';const h=hit[0];return (nOf(U.im_l,o,h.v.session)>1?'⚠ ':'✓ ')+(fs.length&&!U.im_s?hit.map(e=>(e.v.session||'?')+' '+e.v.BAGS).join(' · '):h.v.BAGS)};
   return `<div class="panel"><h2>Import · bags off the lorry</h2><div class="lbl">Lorry</div>${pick1('im_l',D.cfg.lorries,{ord:'cfg.lorries'})}
-  <div class="lbl">Outlet <span>${U.im_l?onL.length+' entered on '+esc(U.im_l):''}</span></div>${pick1('im_o',D.cfg.importOutlets.map(o=>({v:o,l:o,s:onL.find(e=>e.v.outlet===o)?(nOf(U.im_l,o)>1?'⚠ ':'✓ ')+onL.find(e=>e.v.outlet===o).v.BAGS:''})),{ord:'cfg.importOutlets'})}
-  ${ex?`<div class="warnbox" style="margin-top:12px">✏️ ${L1('Editing','ပြင်နေသည်')} <b class="notr">${esc(ex.v.lorry)} · ${esc(ex.v.outlet)}</b>, ${L1('saved by','သိမ်းသူ')} <span class="notr">${esc(ex.by)}</span> ${esc(ex.time)}. ${L1('Change the numbers and tap Update.','အရေအတွက်ကို ပြင်ပြီး Update ကို နှိပ်ပါ။')}${same.length>1?' <b>'+L1('Entered '+same.length+' times; Update keeps one.','အကြိမ် '+same.length+' ထည့်ထားသည်။ Update က တစ်ခုသာ ထားမည်။')+'</b>':''}<div style="margin-top:8px"><button class="mini" data-a="imundo" data-v="${esc(ex.id)}">↺ ${L1('Undo this entry','ဤထည့်သွင်းမှုကို ဖျက်မည်')}</button></div></div>`:''}
+  <div class="lbl">Outlet <span>${U.im_l?onL.length+' entered on '+esc(U.im_l):''}</span></div>${pick1('im_o',D.cfg.importOutlets.map(o=>({v:o,l:o,s:tile(o)})),{ord:'cfg.importOutlets'})}
+  ${needS?`<div class="lbl">${L1('Trip','အကြိမ်')} <span>${L1('Fitness First: pick AM or PM','Fitness First: AM သို့မဟုတ် PM ရွေးပါ')}${D.cfg.thirdOutlets.length?' · 3RD '+L1('only for','သာ')+' '+esc(D.cfg.thirdOutlets.join(', ')):''}</span></div>${pick1('im_s',sL)}`:''}
+  ${ex?`<div class="warnbox" style="margin-top:12px">✏️ ${L1('Editing','ပြင်နေသည်')} <b class="notr">${esc(ex.v.lorry)} · ${esc(imLab(ex))}</b>, ${L1('saved by','သိမ်းသူ')} <span class="notr">${esc(ex.by)}</span> ${esc(ex.time)}. ${L1('Change the numbers and tap Update.','အရေအတွက်ကို ပြင်ပြီး Update ကို နှိပ်ပါ။')}${same.length>1?' <b>'+L1('Entered '+same.length+' times; Update keeps one.','အကြိမ် '+same.length+' ထည့်ထားသည်။ Update က တစ်ခုသာ ထားမည်။')+'</b>':''}<div style="margin-top:8px"><button class="mini" data-a="imundo" data-v="${esc(ex.id)}">↺ ${L1('Undo this entry','ဤထည့်သွင်းမှုကို ဖျက်မည်')}</button></div></div>`:''}
   <div class="lbl">Count</div><div class="nf">${f.map(x=>NF('im_n_'+x,x)).join('')}</div>
   ${(()=>{const pn=pend('im_ph'),n=pn.length;return `<div class="lbl">Photos <span>${n} / 3 · optional</span></div>${thumbs(pn,'im_ph')}${n<3?`<div class="bg" style="grid-template-columns:1fr 1fr"><button type="button" class="ph" data-a="photo" data-k="im_ph" data-v="cam">📷 Camera</button><button type="button" class="ph alb" data-a="photo" data-k="im_ph" data-v="alb">🖼 Album</button></div>`:''}`})()}
-  <button class="btn full" data-a="save" data-v="import" ${U.im_l&&U.im_o?'':'disabled'}>${ex?'💾 '+L1('Update entry','ပြင်ဆင်ချက် သိမ်းမည်'):'Save & next outlet'}</button></div>
-  <div class="panel"><h2>Today's import</h2>${done.length?`<div class="scroll"><table><thead><tr><th>Lorry</th><th>Outlet</th>${f.map(x=>`<th>${esc(x)}</th>`).join('')}<th>📷</th><th>By</th><th></th></tr></thead><tbody>${done.map(e=>{const dup=nOf(e.v.lorry,e.v.outlet)>1;return `<tr${dup?' style="background:var(--warns)"':''}><td>${esc(e.v.lorry)}</td><td>${esc(e.v.outlet)}${dup?' ⚠':''}</td>${f.map(x=>`<td>${esc(e.v[x]||0)}</td>`).join('')}<td>${(e.ph||[]).length||''}</td><td class="notr">${esc(e.by+' '+e.time)}${e.amended?' · ✏️':''}</td><td style="white-space:nowrap"><button class="mini" data-a="imedit" data-v="${esc(e.id)}">✏️ ${L1('Edit','ပြင်')}</button> <button class="mini" data-a="imundo" data-v="${esc(e.id)}">↺ ${L1('Undo','ဖျက်')}</button></td></tr>`}).join('')}</tbody></table></div>${done.some(e=>nOf(e.v.lorry,e.v.outlet)>1)?`<p class="note">⚠ ${L1('Entered more than once. Tap Edit on it and Update to keep one, or Undo the extra row.','တစ်ကြိမ်ထက်ပို ထည့်ထားသည်။ Edit ကို နှိပ်ပြီး Update ဖြင့် တစ်ခုသာ ထားပါ၊ သို့မဟုတ် အပိုကို Undo လုပ်ပါ။')}</p>`:''}`:'<p class="empty">Nothing yet today.</p>'}${thumbs(done.flatMap(e=>e.ph||[]))}</div>`},
+  <button class="btn full" data-a="save" data-v="import" ${ready?'':'disabled'}>${ex?'💾 '+L1('Update entry','ပြင်ဆင်ချက် သိမ်းမည်'):'Save & next outlet'}</button></div>
+  <div class="panel"><h2>Today's import</h2>${done.length?`<div class="scroll"><table><thead><tr><th>Lorry</th><th>Outlet</th>${f.map(x=>`<th>${esc(x)}</th>`).join('')}<th>📷</th><th>By</th><th></th></tr></thead><tbody>${done.map(e=>{const dup=nOf(e.v.lorry,e.v.outlet,e.v.session)>1;return `<tr${dup?' style="background:var(--warns)"':''}><td>${esc(e.v.lorry)}</td><td>${esc(imLab(e))}${dup?' ⚠':''}</td>${f.map(x=>`<td>${esc(e.v[x]||0)}</td>`).join('')}<td>${(e.ph||[]).length||''}</td><td class="notr">${esc(e.by+' '+e.time)}${e.amended?' · ✏️':''}</td><td style="white-space:nowrap"><button class="mini" data-a="imedit" data-v="${esc(e.id)}">✏️ ${L1('Edit','ပြင်')}</button> <button class="mini" data-a="imundo" data-v="${esc(e.id)}">↺ ${L1('Undo','ဖျက်')}</button></td></tr>`}).join('')}</tbody></table></div>${done.some(e=>nOf(e.v.lorry,e.v.outlet,e.v.session)>1)?`<p class="note">⚠ ${L1('Entered more than once. Tap Edit on it and Update to keep one, or Undo the extra row.','တစ်ကြိမ်ထက်ပို ထည့်ထားသည်။ Edit ကို နှိပ်ပြီး Update ဖြင့် တစ်ခုသာ ထားပါ၊ သို့မဟုတ် အပိုကို Undo လုပ်ပါ။')}</p>`:''}`:'<p class="empty">Nothing yet today.</p>'}${thumbs(done.flatMap(e=>e.ph||[]))}</div>`},
  sorting(){const all=sortRows(),n=f=>all.filter(x=>sortIn(x,f)).length,rows=all.filter(x=>x.l===U.so_l);
   const kpi=(f,en,my,c)=>`<button class="panel zone kpi ${U.so_f===f?'on':''}" data-a="sortlist" data-v="${f}" aria-expanded="${U.so_f===f}"><small>${L1(en,my)}</small><b style="${c?'color:var(--'+c+')':''}">${n(f)}</b><small>${U.so_f===f?L1('tap to close','ပိတ်ရန် နှိပ်ပါ'):L1('tap to see','ကြည့်ရန် နှိပ်ပါ')}</small></button>`;
   const list=U.so_f?all.filter(x=>sortIn(x,U.so_f)):[];
@@ -1337,7 +1347,7 @@ const G=[
  {id:'login',ic:'👋',t:'Log in and your PIN',steps:[['Tap the first letter of your name. ★ shows names used on this phone.',['★','A','!K','M']],['Tap your name.',['!KYAW SWAR']],['First time? Your PIN is 0000. Then choose your own 4 numbers and type them twice.',['0','0','0','0']],['When you finish, tap Switch user so the next person can log in.',['Switch user']]],tip:'Forgot your PIN? Ask your supervisor to reset it.'},
  {id:'lang',ic:'🌐',t:'Change the language',steps:[['Tap English or မြန်မာ. It is on the login screen, at the bottom of the menu, and at the top on a phone.',['English','!မြန်မာ']],['The whole app changes at once. Your choice stays on this phone.',[]]]},
  {id:'checks',ic:'✅',t:'Shift checks and photos',go:['dept','dry'],steps:[['Open Departments and tap your department.',['Departments','!Dry']],['Tap every check when it is done. A green tick shows.',['✓ Drum interior wiped clean']],['Add photo proof. Camera takes one photo each tap. Album lets you pick many photos at once.',['📷 Camera','🖼 Album']],['Tap Submit. Your name and the time are saved.',['!Submit end of shift']],['Timed checks: tap the time that says Due now, then add the photo or reading.',['10AM','!1PM','3PM']]],tip:'Red Missed means the time has passed. Tell your supervisor.'},
- {id:'import',ic:'🚛',t:'Import',go:['dept','imp'],steps:[['Tap the lorry.',['!ADN','VRA','VRG']],['Tap the outlet.',['!FP','MP','AMK']],['Tap the BAGS box. Key the number on the number pad.',['BAGS 12']],['Tap Save & next outlet. The next outlet is picked for you.',['!Save & next outlet']]]},
+ {id:'import',ic:'🚛',t:'Import',go:['dept','imp'],steps:[['Tap the lorry.',['!ADN','VRA','VRG']],['Tap the outlet.',['!FP','MP','AMK']],['Fitness First outlet: tap the trip. AM or PM, and 3RD for ORQ.',['!AM','PM','3RD']],['Tap the BAGS box. Key the number on the number pad.',['BAGS 12']],['Tap Save & next outlet. The next outlet is picked for you.',['!Save & next outlet']]]},
  {id:'sorting',ic:'🔍',t:'Sorting',go:['dept','sor'],steps:[['Tap the lorry. You see what Import counted for each outlet.',['!ADN']],['Count the bags. Same number? Tap ✓ correct.',['!✓ 12 correct']],['Different number? Tap Different number, key the real count, tap Save count.',['Different number','💾 Save count']],['Tapped wrongly? Tap Undo on the card. Tap Flagged at the top to see every flag today.',['↺ Undo']],['Outlet came but is not on the list? Tap it, key the bags, tap Add as FLAG.',['Add as FLAG']],['Photo log: tap the outlet, add up to 20 photos and a note, then tap Save. Tap ✏️ on a photo to draw on it.',['📷 Camera','💾 Save photos & remark']]]},
  {id:'wash',ic:'🫧',t:'Wash',go:['dept','was'],steps:[['Tap the washer.',['!A1','A2','B1']],['Tap the item. FF, YOGA, BT and HT can go with one other item.',['!FF','!BT','ORQ']],['Tap the programme.',['1','!14','15']],['Tap Submit load.',['!Submit load']],['Do the timed checks on the right: backwash, water level, water pump at 8AM and 6PM, drain.',['8AM','6PM']]]},
  {id:'dry',ic:'🔥',t:'Dry',go:['dept','dry'],steps:[['Stage 1 Load: tap a free dryer. Busy dryers are grey.',['!Stage 1 · Load','!B2']],['Tap one item, or two items that dry together.',['!BT','!AST']],['Fitness First? Tap AM or PM. 3RD shows only for ORQ. Other clients: skip.',['!AM','PM']],['Tap Start drying. Allow notifications the first time, so your phone can ring.',['!Start drying']],['Your phone rings a few minutes before the item is due, and again when it is due.',['⏰ B2 · BT · check now']],['When it is finished, go to Stage 2 and tap Complete & QC.',['Stage 2 · Complete','!Complete & QC']],['Tick Dry check and Smell check, then tap Complete.',['✓ Dry check passed','✓ Smell check passed']]],tip:'Not dry or bad smell? Send it back to Wash and tell your supervisor.'},
@@ -1415,7 +1425,7 @@ function render1(keep){
  if(!me){if(RHOST){RHOST.remove();RHOST=null}login();return}
  const t=TABS.find(x=>x[0]===tab&&x.length>1);if(!t||!can(t[2]))tab='home';
  GR=[];let body;try{body=VIEWS[tab]()+zoomV()}catch(e){body=viewFail(e)}
- try{root.innerHTML=shell(`<div class="tbar">🧪 <b>Test build.</b> <span>Everything you key in saves for real and is copied to Google Drive. Still to come: the DO reader filling in DO quantities.</span></div>`+body)}catch(e){bootFail(e,true);logFail(e,'menu')}
+ try{root.innerHTML=shell(`<div class="tbar">🧪 <b>Test build.</b> <span>Everything you key in saves for real and is copied to Google Drive.</span></div>`+body)}catch(e){bootFail(e,true);logFail(e,'menu')}
  if(keep)window.scrollTo(0,y);
  rosterSync();
  if(npTarget){const el=root.querySelector(`[data-n="${CSS.escape(npTarget)}"]`);if(el)el.focus({preventScroll:true});else closeNP()}
@@ -1496,11 +1506,12 @@ const A={
   if(sec.rec==='photo'){U.sp_k=k;U.sp_t=t;delete PEND.slotm;U.sp_max=sec.n;U.sp_title=sec.title;openModal('slotph');return}
   U.wl_k=k;U.wl_t=t;U.wl_b='';U.wl_s='';openModal('tanks')},
  save(v){const e={id:uid(),date:TD,time:hhmm(),by:me.name};
-  if(v==='import'){const same=D.entries.filter(x=>x.date===TD&&x.dept==='imp'&&x.v.lorry===U.im_l&&x.v.outlet===U.im_o);
-   if(same.length){const old=same[same.length-1];const nv={...old.v,lorry:U.im_l,outlet:U.im_o};D.cfg.importFields.forEach(f=>nv[f]=num('im_n_'+f)||0);
+  if(v==='import'){const ses=imSes();if(sessFor(U.im_o).length&&!ses){toast(L1('Pick the trip: AM or PM','အကြိမ် ရွေးပါ: AM သို့မဟုတ် PM'));return}
+   const same=imSame(D.entries.filter(x=>x.date===TD&&x.dept==='imp'&&!x.void),U.im_l,U.im_o,ses);
+   if(same.length){const old=same[same.length-1];const nv={...old.v,lorry:U.im_l,outlet:U.im_o,session:ses};D.cfg.importFields.forEach(f=>nv[f]=num('im_n_'+f)||0);
     const ph=[...new Set(same.flatMap(x=>x.ph||[]))].concat(commit('im_ph',{kind:'task',dept:'imp',label:outClient(U.im_o)+' · '+U.im_o,what:'Import photo',sub:'Import photo'}));if(ph.length)nv.photos=ph.length;
     const pe={...old,v:nv,ph,amended:true};D.entries=D.entries.map(x=>x===old?pe:x);fixEntry(pe);same.filter(x=>x!==old).forEach(voidEntry);
-    clr('im_n_');U.im_pf=null;U.im_o=D.cfg.importOutlets[D.cfg.importOutlets.indexOf(old.v.outlet)+1];toast(old.v.outlet+' updated · '+nv.BAGS+' bags'+(same.length>1?' · '+(same.length-1)+' extra row'+(same.length>2?'s':'')+' removed':''));render();return}e.dept='imp';e.v={lorry:U.im_l,outlet:U.im_o};e.ph=commit('im_ph',{kind:'task',dept:'imp',label:outClient(U.im_o)+' · '+U.im_o,what:'Import photo',sub:'Import photo'});if(e.ph.length)e.v.photos=e.ph.length;D.cfg.importFields.forEach(f=>e.v[f]=num('im_n_'+f)||0);const nx=D.cfg.importOutlets[D.cfg.importOutlets.indexOf(U.im_o)+1];clr('im_n_');U.im_o=nx;toast(e.v.outlet+' saved · '+e.v.BAGS+' bags')}
+    clr('im_n_');U.im_pf=null;U.im_o=D.cfg.importOutlets[D.cfg.importOutlets.indexOf(old.v.outlet)+1];toast(imLab(old)+' updated · '+nv.BAGS+' bags'+(same.length>1?' · '+(same.length-1)+' extra row'+(same.length>2?'s':'')+' removed':''));render();return}e.dept='imp';e.v={lorry:U.im_l,outlet:U.im_o,session:ses};e.ph=commit('im_ph',{kind:'task',dept:'imp',label:outClient(U.im_o)+' · '+U.im_o,what:'Import photo',sub:'Import photo'});if(e.ph.length)e.v.photos=e.ph.length;D.cfg.importFields.forEach(f=>e.v[f]=num('im_n_'+f)||0);const nx=D.cfg.importOutlets[D.cfg.importOutlets.indexOf(U.im_o)+1];clr('im_n_');U.im_o=nx;toast(imLab(e)+' saved · '+e.v.BAGS+' bags')}
   if(v==='wash'){e.dept='was';e.v={washer:U.wa_m,item:U.wa_i.join(' + '),prog:U.wa_p};U.wa_m=U.wa_i=undefined;toast('Washer '+e.v.washer+' load saved')}
   if(v==='attires'){e.dept='att';e.v={outlet:U.at_o,session:sessFor(U.at_o).length?U.at_s:'',dry:'Yes',smell:'Yes'};clr('at_');toast('Attires saved')}
   if(v==='lpg'){e.dept='gas';e.v={kind:'lpg'};D.cfg.lpgFields.forEach(f=>e.v[f]=num('gs_'+f)||0);toast('LPG count saved')}
@@ -1541,8 +1552,8 @@ const A={
  ro(v,k){U.ro=U.ro===k?undefined:k;render()},
  view(v,k){openViewer(GR[+k]||[],v)},
  phdraw(v){markup(v)},
- imedit(v){const e=D.entries.find(x=>x.id===v);if(!e)return;U.im_l=e.v.lorry;U.im_o=e.v.outlet;U.im_pf=null;render();window.scrollTo({top:0,behavior:'smooth'})},
- imundo(v){const e=D.entries.find(x=>x.id===v);if(!e)return;ask(L1('Undo this entry?','ဤထည့်သွင်းမှုကို ဖျက်မလား?'),e.v.lorry+' · '+e.v.outlet+' · '+(e.v.BAGS||0)+' bags, by '+e.by+' '+e.time+'. '+L1("It is removed from today's import. The change is logged with your name.",'ယနေ့ import မှ ဖယ်ရှားမည်။ သင့်အမည်ဖြင့် မှတ်တမ်းတင်မည်။'),L1('Undo entry','ဖျက်မည်'),()=>{voidEntry(e);if(U.im_pf===e.id){clr('im_n_');U.im_pf=null}toast(e.v.outlet+' entry undone');render()},true)},
+ imedit(v){const e=D.entries.find(x=>x.id===v);if(!e)return;U.im_l=e.v.lorry;U.im_o=e.v.outlet;U.im_s=e.v.session||U.im_s;U.im_pf=null;render();window.scrollTo({top:0,behavior:'smooth'})},
+ imundo(v){const e=D.entries.find(x=>x.id===v);if(!e)return;ask(L1('Undo this entry?','ဤထည့်သွင်းမှုကို ဖျက်မလား?'),e.v.lorry+' · '+imLab(e)+' · '+(e.v.BAGS||0)+' bags, by '+e.by+' '+e.time+'. '+L1("It is removed from today's import. The change is logged with your name.",'ယနေ့ import မှ ဖယ်ရှားမည်။ သင့်အမည်ဖြင့် မှတ်တမ်းတင်မည်။'),L1('Undo entry','ဖျက်မည်'),()=>{voidEntry(e);if(U.im_pf===e.id){clr('im_n_');U.im_pf=null}toast(imLab(e)+' entry undone');render()},true)},
  rfull(){U.rfull=1;render()},
  phrm(v,k){PEND[k]=(PEND[k]||[]).filter(p=>p.id!==v);delPh(v);if(k!=='pk_ph'&&k!=='do_ph_n')U[k]=PEND[k].length||undefined;render()},
  pfd(v){U.pf_d=v;render()},
@@ -1652,10 +1663,10 @@ const shortO=(o,c)=>{if(!c)return o;const p=c.name.toUpperCase().split(' ')[0]+'
 const packOuts=(name,any)=>D.cfg.exportOutlets.filter(o=>outClient(o)===name&&(any||name!==ffName()||U.pk_s!=='3RD'||D.cfg.thirdOutlets.includes(o)));
 const packSaved=()=>{const e=D.entries.find(x=>(x.dd||x.date)===deliveryDate()&&x.dept==='pck'&&(x.v.session||'')===psess(U.pk_o)&&x.v.outlet===U.pk_o);return e?packIds(e):[]};
 const soSaved=o=>D.entries.filter(e=>e.date===TD&&e.dept==='sor'&&e.v&&e.v.outlet===o);
-/* Sorting: one row per lorry + outlet today. Import lines for the same outlet on one lorry are added up.
+/* Sorting: one row per lorry + outlet (+ FF trip, e.g. "WG AM") today. Import lines for the same outlet on one lorry are added up.
    st: new = not checked · ok · bad = flagged · re = Import's count changed after it was checked */
 function sortRows(){const m=new Map();
- todayLog('imp').slice().reverse().forEach(e=>{const l=e.v.lorry,o=e.v.outlet,k=l+'|'+o,x=m.get(k)||{k,l,o,exp:0,imp:true,ph:[]};x.exp+=+e.v.BAGS||0;x.ph.push(...(e.ph||[]).filter(id=>{const p=PM(id);return p&&!gone(p)}));m.set(k,x)});
+ todayLog('imp').slice().reverse().forEach(e=>{const l=e.v.lorry,o=imLab(e),k=l+'|'+o,x=m.get(k)||{k,l,o,exp:0,imp:true,ph:[]};x.exp+=+e.v.BAGS||0;x.ph.push(...(e.ph||[]).filter(id=>{const p=PM(id);return p&&!gone(p)}));m.set(k,x)});
  Object.entries(D.sortv).forEach(([k,r])=>{if(!k.startsWith(TD+'|'))return;const [,l,o]=k.split('|'),kk=l+'|'+o;const x=m.get(kk)||{k:kk,l,o,exp:0,imp:false};x.r=r;m.set(kk,x)});
  return [...m.values()].map(x=>{const r=x.r;x.st=!r?'new':(+r.exp||0)!==x.exp?'re':+r.act===x.exp&&x.imp?'ok':'bad';return x})}
 const sortIn=(x,f)=>f==='todo'?x.st==='new'||x.st==='re':x.st===f;
