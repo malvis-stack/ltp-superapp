@@ -52,11 +52,20 @@ function syncAll(full) {
   if (!lock.tryLock(1000)) return;           // a previous run is still going
   try {
     const sheetsDue = full === true || new Date().getMinutes() % 5 === 0;
-    const waiting = path => { try { return sb_(path).length > 0; } catch (e) { console.error(e); return false; } };   // one missing table must not stop the rest
-    const photosWaiting = waiting('photos?select=id&drive_status=eq.pending&limit=1');
-    const schedWaiting = waiting('schedule_exports?select=id&drive_status=eq.pending&limit=1');
-    try { pingPush_(); } catch (e) { console.error('pingPush_: ' + e); }
-    if (waiting('alerts?select=id&mailed_at=is.null&limit=1')) try { mailAlerts_(); } catch (e) { console.error('mailAlerts_: ' + e); }
+    /* One request a minute (supabase/017 sync_waiting) instead of four plus a call to the push function:
+       Supabase logs every request, and that log quota was being used up. The push function is only
+       called when a dryer alarm or gas alert is actually due. Before 017 is run, the old checks are used. */
+    let w = null;
+    try { w = sbRpc_('sync_waiting', {}); } catch (e) { w = null; }
+    if (!w || typeof w !== 'object' || Array.isArray(w)) {
+      const waiting = path => { try { return sb_(path).length > 0; } catch (e) { console.error(e); return false; } };   // one missing table must not stop the rest
+      w = { photos: waiting('photos?select=id&drive_status=eq.pending&limit=1'),
+            sched: waiting('schedule_exports?select=id&drive_status=eq.pending&limit=1'),
+            mail: waiting('alerts?select=id&mailed_at=is.null&limit=1'), push: true };
+    }
+    const photosWaiting = !!w.photos, schedWaiting = !!w.sched;
+    if (w.push) try { pingPush_(); } catch (e) { console.error('pingPush_: ' + e); }
+    if (w.mail) try { mailAlerts_(); } catch (e) { console.error('mailAlerts_: ' + e); }
     try { weeklyReport_(false); } catch (e) { console.error('weeklyReport_: ' + e); }
     if (!photosWaiting && !schedWaiting && !sheetsDue) return;
     const ctx = context_();

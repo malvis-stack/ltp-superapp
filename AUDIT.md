@@ -167,3 +167,11 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Fix: supabase/016_changed_at.sql adds changed_at (+ trigger, index) to entries, exports, dryer_loads, checks, photos, dos, do_resolutions, sku_counts, stock_counts. The app reads in full every 10 minutes and at the start of a work day; in between only rows whose changed_at moved (1-minute overlap, merged by key; void / cleared / done rows drop out). Before 016 runs it reads in full as before.
 - Settings / staff / clients re-read every 10 minutes (was every minute).
 - Photo links last 7 days and are kept on the phone (ltp-purl, max 1,500), so the browser cache serves repeat views; new uploads are stored with a 7-day cache time.
+
+## p35 · 21 Dec — Supabase log ingestion (1.37 / 1 GB) + egress (16.4 / 5 GB)
+- Log ingestion counts one log line per request, whatever its size. Each open phone made about 22 requests a minute (6 tables every 20 s, 4 more every minute, 8 settings tables every minute); Drive Sync made 4 requests plus a push-function call (itself 3–5 requests) every minute, day and night.
+- supabase/017_fewer_requests.sql (needs 016):
+  - pull_changes(p): everything a refresh needs in ONE request (changed rows since each table's cursor, or a full read when the cursor is null; alerts always in full). Runs as the caller, so row security applies.
+  - sync_waiting(): photos / schedules / mail / push due, in ONE request; service_role only.
+- App: loadToday and loadRecent use pull_changes when present (≈ 4 requests a minute per phone, was ≈ 22); falls back to the per-table reads otherwise.
+- Drive Sync: one sync_waiting call a minute; the push function is called only when a dryer alarm or gas alert is due. Falls back to the old checks before 017.

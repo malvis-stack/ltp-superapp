@@ -1834,18 +1834,30 @@ async function allRows(mk){let out=[];for(let i=0;;i+=1000){const r=await mk().r
 const RAW={},CUR={};let INC=true;const FULLAT={};
 const maxc=a=>a.reduce((m,x)=>x.changed_at&&x.changed_at>m?x.changed_at:m,'');
 const byCr=(a,b)=>a.created_at<b.created_at?-1:a.created_at>b.created_at?1:a.id<b.id?-1:a.id>b.id?1:0;
+function mergeRows(t,key,rows,full,keep,sort){
+ if(full||!RAW[t]){RAW[t]=new Map(rows.map(x=>[x[key],x]));CUR[t]=maxc(rows);if(rows.length&&!CUR[t])INC=false;if(!CUR[t])CUR[t]='1970-01-02T00:00:00Z'}
+ else{rows.forEach(x=>RAW[t].set(x[key],x));const c=maxc(rows);if(c>CUR[t])CUR[t]=c}
+ const out=[...RAW[t].values()].filter(keep);if(sort)out.sort(sort);return {data:out,error:null}}
+/* One request per refresh (supabase/017 pull_changes) instead of one per table: Supabase logs every request,
+   and the log quota was being used up. Falls back to the per-table reads if 017 is not there. */
+let RPC=true;
+async function viaRpc(grp,specs,extra){if(!RPC||!INC)return null;const f=FULLAT[grp]||{full:true};
+ const tables={};specs.forEach(x=>{tables[x.t]=f.full||!RAW[x.t]?null:new Date(Date.parse(CUR[x.t])-60000).toISOString()});(extra||[]).forEach(t=>tables[t]=null);
+ const r=await SB.rpc('pull_changes',{p:{tables,from:addDays(TD,-1),dd:deliveryDate(),d14:addDays(TD,-14),d62:addDays(TD,-62),d120:addDays(TD,-120)}});
+ if(r.error){if(/pull_changes|schema cache|PGRST202|404/i.test((r.error.message||'')+(r.error.code||'')))RPC=false;else console.error(r.error);return null}
+ const d=r.data||{};const out=specs.map(x=>mergeRows(x.t,x.key,d[x.t]||[],tables[x.t]===null,x.keep,x.sort));(extra||[]).forEach(t=>out.push({data:d[t]||[],error:null}));return out}
 async function pull(t,key,base,live,keep,sort,grp){
  const full=!INC||!RAW[t]||FULLAT[grp]===undefined||FULLAT[grp].full;
  if(full){const r=await allRows(()=>live(base(SB.from(t).select('*'))));if(r.error)return r;
-  RAW[t]=new Map(r.data.map(x=>[x[key],x]));CUR[t]=maxc(r.data);if(r.data.length&&!CUR[t])INC=false;if(!CUR[t])CUR[t]='1970-01-02T00:00:00Z'}
+  return mergeRows(t,key,r.data,true,keep,sort)}
  else{const since=new Date(Date.parse(CUR[t])-60000).toISOString();const r=await allRows(()=>base(SB.from(t).select('*')).gt('changed_at',since).order('changed_at'));
   if(r.error){if(/changed_at/.test(r.error.message||'')){INC=false;return pull(t,key,base,live,keep,sort,grp)}return r}
-  r.data.forEach(x=>RAW[t].set(x[key],x));const c=maxc(r.data);if(c>CUR[t])CUR[t]=c}
- const rows=[...RAW[t].values()].filter(keep);if(sort)rows.sort(sort);return {data:rows,error:null}}
+  return mergeRows(t,key,r.data,false,keep,sort)}}
 const pullGrp=g=>{const f=FULLAT[g];const full=!f||Date.now()-f.at>600000||f.td!==TD;FULLAT[g]=full?{at:Date.now(),td:TD,full:true}:{...f,full:false}};
 async function loadToday(){
  const from=addDays(TD,-1),dd=deliveryDate();pullGrp('t');
- const R=await Promise.all([
+ const R=await viaRpc('t',[{t:'entries',key:'id',keep:r=>!r.void&&(r.work_date>=from||(r.delivery_date||'')>=from),sort:byCr},{t:'exports',key:'id',keep:r=>!r.void&&r.delivery_date===dd,sort:byCr},
+  {t:'dryer_loads',key:'id',keep:r=>!r.done_at,sort:(a,b)=>a.started_at<b.started_at?-1:1},{t:'checks',key:'id',keep:r=>r.work_date>=from,sort:byCr},{t:'photos',key:'id',keep:r=>!r.cleared&&r.photo_date>=from,sort:byCr}],['alerts'])||await Promise.all([
   pull('entries','id',b=>b.or(`work_date.gte.${from},delivery_date.gte.${from}`),b=>b.eq('void',false),r=>!r.void&&(r.work_date>=from||(r.delivery_date||'')>=from),byCr,'t'),
   pull('exports','id',b=>b.eq('delivery_date',dd),b=>b.eq('void',false),r=>!r.void&&r.delivery_date===dd,byCr,'t'),
   pull('dryer_loads','id',b=>b.gte('started_at',new Date(Date.now()-3*864e5).toISOString()),b=>b.is('done_at',null),r=>!r.done_at,(a,b)=>a.started_at<b.started_at?-1:1,'t'),
@@ -1877,7 +1889,9 @@ async function loadToday(){
 }
 async function loadRecent(){
  const d14=addDays(TD,-14),d62=addDays(TD,-62),d120=addDays(TD,-120);pullGrp('r');
- const R=await Promise.all([
+ const bySku=(a,b)=>a.count_date<b.count_date?-1:a.count_date>b.count_date?1:a.id<b.id?-1:1;
+ const R=await viaRpc('r',[{t:'dos',key:'id',keep:r=>!r.void&&r.do_date>=d14,sort:byCr},{t:'do_resolutions',key:'do_id',keep:()=>true},
+  {t:'sku_counts',key:'id',keep:r=>r.count_date>=d62,sort:bySku},{t:'stock_counts',key:'count_date',keep:r=>r.count_date>=d120,sort:(a,b)=>a.count_date<b.count_date?-1:1}])||await Promise.all([
   pull('dos','id',b=>b.gte('do_date',d14),b=>b.eq('void',false),r=>!r.void&&r.do_date>=d14,byCr,'r'),
   pull('do_resolutions','do_id',b=>b,b=>b,()=>true,null,'r'),
   pull('sku_counts','id',b=>b.gte('count_date',d62),b=>b,r=>r.count_date>=d62,(a,b)=>a.count_date<b.count_date?-1:a.count_date>b.count_date?1:a.id<b.id?-1:1,'r'),
