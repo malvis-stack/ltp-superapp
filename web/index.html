@@ -1790,7 +1790,7 @@ function sb(op){OUT.push({...op,at:Date.now()});outSave();flush()}
 async function flush(){if(flushing||!OUT.length||!me)return;flushing=true;
  try{while(OUT.length){const o=OUT[0];let r;
    if(o.op==='photo'){const data=PH[o.id];if(!data){OUT.shift();continue}
-    const blob=await (await fetch(data)).blob();const up=await SB.storage.from('photos').upload(o.id+'.jpg',blob,{contentType:'image/jpeg',upsert:false});
+    const blob=await (await fetch(data)).blob();const up=await SB.storage.from('photos').upload(o.id+'.jpg',blob,{contentType:'image/jpeg',upsert:false,cacheControl:'604800'});
     if(up.error&&!/exists|Duplicate/i.test(up.error.message||'')){if(/row-level|not allowed|Unauthorized|403/i.test(up.error.message||'')){console.error(up.error);OUT.shift();continue}break}
     r=await SB.from('photos').insert(o.row)}
    else if(o.op==='insert')r=await SB.from(o.t).insert(o.row);
@@ -1815,23 +1815,42 @@ const putEntry=e=>sb({op:'insert',t:'entries',row:eRow(e)});
 const voidEntry=x=>{D.entries=D.entries.filter(y=>y.id!==x.id);sb({op:'update',t:'entries',v:x.id,row:{void:true}})};
 const fixEntry=e=>{const r=eRow(e);sb({op:'update',t:'entries',v:e.id,row:{data:r.data,session:r.session,outlet:r.outlet,delivery_date:r.delivery_date,photo_ids:r.photo_ids}})};
 const ckPut=(dept,section,item,value,ids)=>sb({op:'upsert',t:'checks',on:'work_date,dept,section,item',row:{work_date:TD,dept,section,item,value:value||{},photo_ids:(ids||[]).filter(isId)}});
-/* photos kept in storage: fetch short-lived links in batches, then redraw */
-const PURL={},PWANT=new Set();let purlT=null;
+/* photos kept in storage: fetch links in batches, then redraw. Links last 7 days and are kept on the phone,
+   so the same link is used again and the phone's browser cache serves the picture instead of Supabase
+   (new links every hour meant every phone downloaded the same photos again: egress). */
+const PURL=(()=>{try{const o=JSON.parse(localStorage.getItem('ltp-purl')||'{}'),n=Date.now(),k={};Object.keys(o).forEach(i=>{if(o[i]&&o[i].exp>n)k[i]=o[i]});return k}catch(e){return {}}})(),PWANT=new Set();let purlT=null;
+const purlSave=()=>{try{const ks=Object.keys(PURL);if(ks.length>1500)ks.sort((a,b)=>PURL[a].exp-PURL[b].exp).slice(0,ks.length-1500).forEach(k=>delete PURL[k]);localStorage.setItem('ltp-purl',JSON.stringify(PURL))}catch(e){}};
 function photoUrl(id){if(!isId(id))return '';const u=PURL[id];if(u&&u.exp>Date.now())return u.url;PWANT.add(id);clearTimeout(purlT);purlT=setTimeout(fetchUrls,60);return ''}
-async function fetchUrls(){const ids=[...PWANT];PWANT.clear();if(!ids.length||!me)return;const r=await SB.storage.from('photos').createSignedUrls(ids.map(i=>i+'.jpg'),3600);if(r.error||!r.data)return;let got=0;r.data.forEach((x,i)=>{if(x.signedUrl){PURL[ids[i]]={url:x.signedUrl,exp:Date.now()+55*60000};got++}});if(got&&!document.querySelector('.modal'))render();else if(got){const v=document.querySelector('.viewer .vi img');if(v&&!v.getAttribute('src')){const m=PM(U.vw&&U.vw.ids[U.vw.i]);if(m&&PURL[m.id])v.src=PURL[m.id].url}}}
+async function fetchUrls(){const ids=[...PWANT];PWANT.clear();if(!ids.length||!me)return;const r=await SB.storage.from('photos').createSignedUrls(ids.map(i=>i+'.jpg'),604800);if(r.error||!r.data)return;let got=0;r.data.forEach((x,i)=>{if(x.signedUrl){PURL[ids[i]]={url:x.signedUrl,exp:Date.now()+6*864e5};got++}});if(got)purlSave();if(got&&!document.querySelector('.modal'))render();else if(got){const v=document.querySelector('.viewer .vi img');if(v&&!v.getAttribute('src')){const m=PM(U.vw&&U.vw.ids[U.vw.i]);if(m&&PURL[m.id])v.src=PURL[m.id].url}}}
 const nmOf=id=>(D.staff.find(x=>x.id===id)||{}).name||'';
 const tOf=ts=>new Date(ts).toTimeString().slice(0,5);
 const doOf=r=>({id:r.id,client:r.client,outlet:r.outlet,date:r.do_date,session:r.session||'',doNo:r.do_no||'',by:nmOf(r.by),at:tOf(r.created_at),state:r.state,conf:+r.conf||0,ocr:r.ocr||{},torn:r.torn||{},driver:r.driver||undefined,file:r.file_name,amended:r.replacement,ph:r.photo_id?[r.photo_id]:[],ts:r.created_at});
 /* Supabase hands back at most 1000 rows per request; longer lists are read 1000 at a time */
 async function allRows(mk){let out=[];for(let i=0;;i+=1000){const r=await mk().range(i,i+999);if(r.error)return r;out=out.concat(r.data);if(r.data.length<1000)return {data:out,error:null}}}
+/* Incremental reads (supabase/016). Every phone used to download the whole day every 20 s, which blew the
+   Supabase egress quota. Now: a full read every 10 minutes (and at the start of a work day); in between only
+   rows whose changed_at moved (a minute of overlap, merged by key). Rows that became void / cleared / done
+   arrive too and are dropped by keep(). Before 016 is run, every read is a full one, as before. */
+const RAW={},CUR={};let INC=true;const FULLAT={};
+const maxc=a=>a.reduce((m,x)=>x.changed_at&&x.changed_at>m?x.changed_at:m,'');
+const byCr=(a,b)=>a.created_at<b.created_at?-1:a.created_at>b.created_at?1:a.id<b.id?-1:a.id>b.id?1:0;
+async function pull(t,key,base,live,keep,sort,grp){
+ const full=!INC||!RAW[t]||FULLAT[grp]===undefined||FULLAT[grp].full;
+ if(full){const r=await allRows(()=>live(base(SB.from(t).select('*'))));if(r.error)return r;
+  RAW[t]=new Map(r.data.map(x=>[x[key],x]));CUR[t]=maxc(r.data);if(r.data.length&&!CUR[t])INC=false;if(!CUR[t])CUR[t]='1970-01-02T00:00:00Z'}
+ else{const since=new Date(Date.parse(CUR[t])-60000).toISOString();const r=await allRows(()=>base(SB.from(t).select('*')).gt('changed_at',since).order('changed_at'));
+  if(r.error){if(/changed_at/.test(r.error.message||'')){INC=false;return pull(t,key,base,live,keep,sort,grp)}return r}
+  r.data.forEach(x=>RAW[t].set(x[key],x));const c=maxc(r.data);if(c>CUR[t])CUR[t]=c}
+ const rows=[...RAW[t].values()].filter(keep);if(sort)rows.sort(sort);return {data:rows,error:null}}
+const pullGrp=g=>{const f=FULLAT[g];const full=!f||Date.now()-f.at>600000||f.td!==TD;FULLAT[g]=full?{at:Date.now(),td:TD,full:true}:{...f,full:false}};
 async function loadToday(){
- const from=addDays(TD,-1),dd=deliveryDate();
+ const from=addDays(TD,-1),dd=deliveryDate();pullGrp('t');
  const R=await Promise.all([
-  allRows(()=>SB.from('entries').select('*').eq('void',false).or(`work_date.gte.${from},delivery_date.gte.${from}`).order('created_at').order('id')),
-  SB.from('exports').select('*').eq('void',false).eq('delivery_date',dd).order('created_at'),
-  SB.from('dryer_loads').select('*').is('done_at',null).order('started_at'),
-  allRows(()=>SB.from('checks').select('*').gte('work_date',from).order('created_at').order('id')),
-  allRows(()=>SB.from('photos').select('*').gte('photo_date',from).eq('cleared',false).order('created_at').order('id')),
+  pull('entries','id',b=>b.or(`work_date.gte.${from},delivery_date.gte.${from}`),b=>b.eq('void',false),r=>!r.void&&(r.work_date>=from||(r.delivery_date||'')>=from),byCr,'t'),
+  pull('exports','id',b=>b.eq('delivery_date',dd),b=>b.eq('void',false),r=>!r.void&&r.delivery_date===dd,byCr,'t'),
+  pull('dryer_loads','id',b=>b.gte('started_at',new Date(Date.now()-3*864e5).toISOString()),b=>b.is('done_at',null),r=>!r.done_at,(a,b)=>a.started_at<b.started_at?-1:1,'t'),
+  pull('checks','id',b=>b.gte('work_date',from),b=>b,r=>r.work_date>=from,byCr,'t'),
+  pull('photos','id',b=>b.gte('photo_date',from),b=>b.eq('cleared',false),r=>!r.cleared&&r.photo_date>=from,byCr,'t'),
   SB.from('alerts').select('*').is('closed_at',null).gte('at',new Date(Date.now()-12*3600000).toISOString()).order('at',{ascending:false})]);
  R.forEach((r,i)=>{if(r.error&&i<5)throw r.error});const [en,ex,dl,ck,ph]=R.map(r=>r.data);
  if(!R[5].error)gotAlerts(R[5].data);
@@ -1857,11 +1876,12 @@ async function loadToday(){
  D.photos=[...ph.map(r=>({id:r.id,kind:r.kind,dept:r.dept,label:r.label,what:r.what,sub:r.sub,date:r.photo_date,upDate:String(r.created_at).slice(0,10),at:tOf(r.created_at),by:nmOf(r.by),taken:r.taken_at,drive:r.drive_status==='saved'?'Saved':'Waiting'})).filter(m=>!wP.has(m.id)),...D.photos.filter(m=>wP.has(m.id))];
 }
 async function loadRecent(){
+ const d14=addDays(TD,-14),d62=addDays(TD,-62),d120=addDays(TD,-120);pullGrp('r');
  const R=await Promise.all([
-  allRows(()=>SB.from('dos').select('*').eq('void',false).gte('do_date',addDays(TD,-14)).order('created_at').order('id')),
-  SB.from('do_resolutions').select('*'),
-  allRows(()=>SB.from('sku_counts').select('*').gte('count_date',addDays(TD,-62)).order('count_date').order('id')),
-  SB.from('stock_counts').select('*').gte('count_date',addDays(TD,-120)).order('count_date')]);
+  pull('dos','id',b=>b.gte('do_date',d14),b=>b.eq('void',false),r=>!r.void&&r.do_date>=d14,byCr,'r'),
+  pull('do_resolutions','do_id',b=>b,b=>b,()=>true,null,'r'),
+  pull('sku_counts','id',b=>b.gte('count_date',d62),b=>b,r=>r.count_date>=d62,(a,b)=>a.count_date<b.count_date?-1:a.count_date>b.count_date?1:a.id<b.id?-1:1,'r'),
+  pull('stock_counts','count_date',b=>b.gte('count_date',d120),b=>b,r=>r.count_date>=d120,(a,b)=>a.count_date<b.count_date?-1:1,'r')]);
  R.forEach(r=>{if(r.error)throw r.error});const [ds,rs,cs,st]=R.map(r=>r.data);
  const wDo=new Set(OUT.filter(o=>o.t==='dos').map(o=>o.row.id));
  const dos=ds.map(doOf).filter(x=>!wDo.has(x.id));
@@ -1878,7 +1898,7 @@ let lastSig='',ticks=0;
 async function refresh(){if(!me||document.hidden)return;
  if(workDay()!==TD&&Date.now()-lastTap>120000&&!document.querySelector('.modal')){try{await flush()}catch(e){}if(!OUT.length){location.reload();return}}   // nobody has touched the screen for 2 minutes: nothing half-keyed is lost
  try{await loadToday();if(++ticks%3===0||OUT.some(o=>/dos|sku|stock|resol/.test(o.t||'')))await loadRecent();
-  if(ticks%3===0&&tab!=='set'&&!U.dd&&!OUT.some(o=>CTABLES.includes(o.t)||o.t==='work_schedules')){const before=JSON.stringify(CSNAP);await loadAll();me=D.staff.find(x=>x.id===me.id)||me;if(JSON.stringify(CSNAP)!==before)render()}}catch(e){return}
+  if(ticks%30===0&&tab!=='set'&&!U.dd&&!OUT.some(o=>CTABLES.includes(o.t)||o.t==='work_schedules')){const before=JSON.stringify(CSNAP);await loadAll();me=D.staff.find(x=>x.id===me.id)||me;if(JSON.stringify(CSNAP)!==before)render()}}catch(e){return}
  const sig=JSON.stringify([D.dos.map(x=>x.state+x.id.slice(0,4)).join(),D.counts.length,Object.keys(D.stockCount).length,Object.keys(D.resolved).length,D.entries.length,D.exports.length,D.dry.map(x=>x.id),JSON.stringify(D.sortv),Object.keys(D.secs).length,Object.keys(D.slots).length,D.photos.length,D.entries.map(e=>e.id).slice(-5)]);
  const busy=document.querySelector('.modal')||npTarget||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
  if(sig!==lastSig&&!busy){lastSig=sig;render()}else lastSig=sig}

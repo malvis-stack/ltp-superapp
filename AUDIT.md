@@ -160,3 +160,10 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - DO photos are no longer exempt: the reader and the 5-year record use the Drive copy (SG client – Data entry). A cleared photo shows "Cleared from the app after 7 days" with its Drive location; DO photos (drive_path is the Drive file link) get an "Open in Google Drive" button.
 - supabase/015_photo_week.sql: storage_week() gives the figures by day and kind for every photo. Until it is run, the screen falls back to storage_stats (task + packing figures only); clearing works either way.
 - Removed the "of 100 GB on the Supabase Pro plan" line (the plan was a guess).
+
+## p34 · 20 Dec — Supabase egress (bandwidth) warning
+- After the 7-day clear: storage 270 MB (2,898 photos removed). The Supabase email was about **egress** (over 5.5 GB), not storage.
+- Cause: every open phone downloaded the whole day every 20 s (entries + checks + photo rows ≈ 530 KB raw / 80 KB gzip), plus 14 days of DOs and 2 months of SKU counts every minute (≈ 75 KB gzip) and all settings every minute (≈ 20 KB) — about 20 MB an hour per open phone. Photo links were re-made every hour, so each phone downloaded the same pictures again.
+- Fix: supabase/016_changed_at.sql adds changed_at (+ trigger, index) to entries, exports, dryer_loads, checks, photos, dos, do_resolutions, sku_counts, stock_counts. The app reads in full every 10 minutes and at the start of a work day; in between only rows whose changed_at moved (1-minute overlap, merged by key; void / cleared / done rows drop out). Before 016 runs it reads in full as before.
+- Settings / staff / clients re-read every 10 minutes (was every minute).
+- Photo links last 7 days and are kept on the phone (ltp-purl, max 1,500), so the browser cache serves repeat views; new uploads are stored with a 7-day cache time.
