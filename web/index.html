@@ -293,11 +293,6 @@ table.ed input{min-width:90px;padding:6px 8px;font-size:14px}table.ed .cyc{min-w
 .woff{display:inline-block;background:var(--bads);color:var(--bad);border-radius:8px;padding:2px 8px;font-weight:800;font-size:13px}
 table.ws td{white-space:nowrap;font-size:13px}table.ws td:first-child{white-space:normal;min-width:150px;font-size:13px}
 @media(max-width:600px){.wsd b{font-size:12px}.wsd{padding:6px 2px}}
-.rosterf{width:100%;height:calc(100vh - 120px);min-height:620px;border:1px solid var(--line);border-radius:16px;background:#fff;display:block}
-.rhost{position:absolute;z-index:4;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#fff}
-.rhost .rfx{display:none}
-.rhost.full{position:fixed;top:0;right:0;bottom:0;left:0;z-index:85;border-radius:0;border:0}
-.rhost.full .rfx{display:block;position:absolute;top:8px;right:8px;padding:8px 14px;border-radius:12px;border:0;background:#2a2440;color:#fff;font-weight:700}
 #syncb{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;z-index:90;display:none;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .rpb{position:fixed;right:14px;bottom:14px;z-index:80;border:0;border-radius:999px;padding:9px 14px;font:700 13px Inter,sans-serif;background:var(--card);color:var(--bad);box-shadow:0 3px 12px rgba(0,0,0,.18);cursor:pointer}
 @media(max-width:760px){.rpb span{display:none}.rpb{padding:10px 13px;font-size:16px}}
@@ -586,7 +581,7 @@ if(!D.ws)D.ws=JSON.parse(JSON.stringify(WS_SAMPLE));
 if(D.staffV!==2){D.staff.forEach(s=>{if(s.role==='Admin')s.role='Superadmin'});const set=(n,r)=>{const x=D.staff.find(s=>s.name===n);if(x)x.role=r;else D.staff.push({id:'s'+Date.now().toString(36)+n,name:n,role:r,active:true})};
  set('MALVIS','Superadmin');['LOUIS','ZARITH','SHAFINAZ','FARAH','AQILAH'].forEach(n=>set(n,'Manager'));D.staff=D.staff.filter(s=>s.name!=='KOMAGAL');if(me&&!D.staff.includes(me))me=D.staff.find(s=>s.id===me.id)||null;D.staffV=2}if(!D.cfg.rosterUsers)D.cfg.rosterUsers=['MALVIS','ZARITH','FARAH','AQILAH'];
 (()=>{const w=D.ws.find(x=>x.week==='2026-11-30'&&x.team==='factory'&&x.at==='Sample');const g=w&&w.groups.find(x=>x.g==='DRYERS & FOLDING');if(g&&!g.rows.some(r=>/^MIN KHANT \(/.test(r[0])&&!/WIN/.test(r[0])))g.rows.push(['MIN KHANT (FORKLIFT OPERATOR)','5 - 3','5 - 3','5 - 3','5 - 3','5 - 3','5 - 3','5 - 3'])})();
-const TABS=[['Daily work'],['home','Live board',1],['ws','Work schedule',1],['dept','Departments',1],['do','DO upload',1],['sku','SKU count',1],['stock','Stock take',1],['photos','Photos',1],['docs','Manuals',1],['guide','How to',1],['Supervisor and above'],['roster','Roster builder','R'],['check','DO cross-check',2],['rep','Reports',2],['set','Settings',2],['how','How DO OCR works',2]];
+const TABS=[['Daily work'],['home','Live board',1],['ws','Work schedule',1],['dept','Departments',1],['do','DO upload',1],['sku','SKU count',1],['stock','Stock take',1],['photos','Photos',1],['docs','Manuals',1],['guide','How to',1],['Supervisor and above'],['rep','Reports',2],['set','Settings',2],['how','How DO OCR works',2]];
 const LANG=()=>`<div class="lang notr" role="group" aria-label="Language"><button class="${lang==='en'?'on':''}" data-a="lang" data-v="en">English</button><button class="${lang==='my'?'on':''}" data-a="lang" data-v="my" lang="my">မြန်မာ</button></div>`;
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[k]}"/></svg>`;
 
@@ -731,7 +726,7 @@ function login(){
 function shell(inner){
  const cur=(TABS.find(t=>t[0]===tab&&t.length>1)||[,''])[1];
  return `<div class="app"><nav class="side ${U.menu?'open':''}" aria-label="Main"><div class="brand"><i>LTP</i>LaundryTrack</div>
- ${TABS.map((t,i)=>t.length===1?(t[0].startsWith('Super')&&!can(2)&&!can('R')?'':`<div class="grp">${t[0]}</div>`):(can(t[2])?`<button class="nav" style="${hue('n'+i+t[0])}" data-a="tab" data-v="${t[0]}" aria-current="${tab===t[0]}">${svg(t[0])}<span>${t[1]}</span></button>`:'')).join('')}
+ ${TABS.map((t,i)=>t.length===1?(t[0].startsWith('Super')&&!can(2)?'':`<div class="grp">${t[0]}</div>`):(can(t[2])?`<button class="nav" style="${hue('n'+i+t[0])}" data-a="tab" data-v="${t[0]}" aria-current="${tab===t[0]}">${svg(t[0])}<span>${t[1]}</span></button>`:'')).join('')}
  <div class="who"><div style="margin-bottom:10px">${LANG()}</div><b class="notr">${esc(me.name)}</b>${esc(me.role)}<br><button class="mini" data-a="logout" style="margin-top:8px">Switch user</button>${pushBtn()}</div></nav>
  ${U.menu?'<div class="mdim" data-a="menu"></div>':''}<main><div class="mbar"><button class="burger" data-a="menu" aria-label="${U.menu?'Close menu':'Open menu'}" aria-expanded="${!!U.menu}">${U.menu?'✕':'☰'}</button><b>${esc(cur)}</b>${LANG()}</div>${gasAlarm()}${dryAlarm()}<button class="rpb" data-a="report" aria-label="Report a problem">⚑ <span>Report a problem</span></button><div class="mob-who"><span class="notr">${esc(me.name)}</span>${LANG()}<button class="mini" data-a="logout">Switch user</button>${pushBtn()}</div>${inner}</main></div>`;
 }
@@ -752,8 +747,8 @@ function home(){
  const st=D.dos.filter(d=>d.date===TD&&!d.void).map(check);
  return `<div class="top"><div><h1>Factory today</h1><p class="sub">${nice(TD)} · every figure below comes straight from what staff tapped in, no sheets in between.</p></div><span class="live">Live</span></div>
  <div class="grid g2"><section><div class="tags">${D.depts.map(d=>{const [n,u]=deptFigure(d.id);const p=secProgress(d);return `<button class="tag6 ${tone(d.id)}" data-a="godept" data-v="${esc(d.id)}"><small>${esc(d.name)}</small><b>${fmt(n)}</b><span>${esc(u)}${p!==null?' · checks '+p+'%':''}</span><div class="bar"><i style="width:${p||0}%"></i></div></button>`}).join('')}</div></section>
- <section class="panel"><h2>Delivery orders today</h2><div class="grid kpis"><div class="panel zone kpi"><small>Uploaded</small><b>${st.length}</b></div><div class="panel zone kpi"><small>Match</small><b style="color:var(--ok)">${st.filter(s=>s.c==='ok').length}</b></div><div class="panel zone kpi"><small>Need review</small><b style="color:var(--bad)">${st.filter(s=>s.c!=='ok').length}</b></div></div>
- <p class="note">Billing follows the DO. Gym clients are checked against the driver's signed copy; Imperial, Coliwoo, Alma and Ingle are checked against the SKU count.</p>${can(2)?'<button class="btn ghost full" data-a="tab" data-v="check">Open DO cross-check</button>':''}</section></div>
+ <section class="panel"><h2>Delivery orders today</h2><div class="grid kpis"><div class="panel zone kpi"><small>Uploaded</small><b>${st.length}</b></div><div class="panel zone kpi"><small>Read</small><b style="color:var(--ok)">${st.filter(s=>s.c==='ok').length}</b></div><div class="panel zone kpi"><small>Still reading</small><b>${st.filter(s=>s.c!=='ok').length}</b></div></div>
+ <p class="note">Billing follows the DO. The DO reader reads new DOs every hour. Checking DOs against the driver copy or SKU count is done in the DO OCR CONTROL sheet.</p></section></div>
  ${(()=>{const ids=dayPhotos(TD).slice(0,12);return `<section class="panel" style="margin-top:16px"><div class="sechead"><h2 style="margin:0">Latest photos</h2><button class="mini" data-a="tab" data-v="photos">See all photos</button></div>${ids.length?thumbs(ids):'<p class="empty">No photos yet today.</p>'}</section>`})()}
  ${can(2)&&restockList().length?`<div class="warnbox" style="margin-top:16px">📦 ${restockList().length} stock item${restockList().length>1?'s need':' needs'} restock. <button class="mini" data-a="tab" data-v="stock">Open Stock take</button></div>`:''}
  ${can(4)&&(loadStorage(),pgReady().n>0)?'<div class="warnbox" style="margin-top:16px">🧹 '+pgReady().n.toLocaleString('en-GB')+' photos older than 7 days are ready to clear ('+sz(pgReady().bytes)+'). Settings → Storage & clean-up.</div>':''}`;
@@ -944,43 +939,8 @@ function skuPast(){const days=[...Array(7)].map((_,i)=>addDays(deliveryDate(),-i
 function skuTotal(c){let t=0;c.items.forEach(it=>t+=(num('sk_c_'+it)||0)+(c.stain?(num('sk_s_'+it)||0):0));if(c.tc)t+=num('sk_tct')!==null?num('sk_tct'):Object.values(U.sk_tc||{}).reduce((a,b)=>a+b,0);return t}
 const countTotal=x=>Object.values(x.qty).reduce((a,q)=>a+(+q.c||0)+(+q.s||0),0)+(x.tcOnly!==null&&x.tcOnly!==undefined?x.tcOnly:Object.values(x.tc||{}).reduce((a,b)=>a+b,0));
 
-/* ================= cross-check: same rules as the DO OCR Pipeline ================= */
-function check(d){
- const c=cl(d.client);if(!c)return {s:'Client not set up',c:'warn',why:'This DO is for "'+(d.client||'?')+'", which is not an active client in Settings → Clients & SKUs.',rows:[]};if(d.state!=='read')return {s:'Reading',c:'',why:'Waiting for the DO reader. It reads new DOs every hour; the result shows here within 5 minutes after that.',rows:[]};
- const res=D.resolved[d.id];
- let rows=[],src='',ref=null;
- if(c.bags)return fin({s:'Bags only',c:'ok',why:'Picked up '+(+d.ocr['Bags picked up']||0)+' bags · delivered '+(+d.ocr['Bags delivered']||0)+' bags',rows:[]});
- if(c.type==='A'){src='Driver signed copy';ref=d.driver;if(!ref)return fin({s:'No driver copy yet',c:'warn',why:'Waiting for the signed copy from Auto Estate',rows:[]});
-  const items=[...new Set([...Object.keys(d.ocr),...Object.keys(ref)])];rows=items.map(i=>({i,doq:+d.ocr[i]||0,torn:0,ref:+ref[i]||0}))}
- else{src='SKU count';ref=D.counts.find(x=>x.client===d.client&&x.outlet===d.outlet&&x.date===d.date);if(!ref)return fin({s:'No SKU count',c:'warn',why:'Nobody keyed the SKU count for this outlet and delivery date — NO CROSS-CHECK',rows:[]});
-  const grp=c.tc?new RegExp('^'+(c.group||'Table Cloth'),'i'):null;
-  const items=[...new Set([...Object.keys(d.ocr),...Object.keys(ref.qty)])].filter(i=>!grp||!grp.test(i));
-  rows=items.map(i=>{const q=ref.qty[i];return {i,doq:+d.ocr[i]||0,torn:+(d.torn||{})[i]||0,ref:q?(+q.c||0)+(+q.s||0):0,stain:q?+q.s||0:0}});
-  if(grp){const doT=Object.entries(d.ocr).filter(([k])=>grp.test(k)).reduce((a,[,n])=>a+n,0);const facT=ref.tcOnly!==null&&ref.tcOnly!==undefined?ref.tcOnly:Object.values(ref.tc||{}).reduce((a,b)=>a+b,0);
-   if(doT||facT)rows.push({i:(c.group||'Table Cloth')+' (all sizes)',doq:doT,torn:0,ref:facT,grp:Object.entries(d.ocr).filter(([k])=>grp.test(k)).map(([k,n])=>k.replace(/.*\(/,'').replace(')','')+': '+n).join(', ')})}}
- rows.forEach(r=>r.bad=(r.doq-r.torn)!==r.ref);
- const bad=rows.filter(r=>r.bad);
- const tornNote=rows.filter(r=>r.torn).map(r=>r.i+' '+r.torn).join('; ');
- if(bad.length)return fin({s:'Mismatch',c:'bad',why:bad.map(r=>`${r.i}: DO ${r.doq}${r.torn?' (incl '+r.torn+' torn)':''} vs ${src} ${r.ref}`).join(' · ')+' — billing on the DO',rows,src,ref,tornNote});
- if(d.conf<D.cfg.ocrThr)return fin({s:'Review',c:'warn',why:`OCR confidence ${Math.round(d.conf*100)}% is below ${Math.round(D.cfg.ocrThr*100)}%`,rows,src,ref,tornNote});
- return {s:'OK',c:'ok',why:`Agrees with ${src}`+(tornNote?' · TORN: '+tornNote:''),rows,src,ref,tornNote};
- function fin(o){if(res)return {...o,s:'Resolved',c:'ok',why:'Resolved by '+res.by+': '+res.note};return o}
-}
-function xcheck(){
- const all=D.dos.filter(d=>d.date===TD&&!d.void).map(d=>({d,k:check(d)}));const f=U.xc_f||'All';
- const rows=all.filter(r=>f==='All'||(f==='Needs review'?r.k.c!=='ok':clx(r.d.client).type===(f==='Gym (driver copy)'?'A':'B')));
- rows.sort((a,b)=>({bad:0,warn:1,'':2,ok:3}[a.k.c]-{bad:0,warn:1,'':2,ok:3}[b.k.c]));
- const o=all.find(r=>r.d.id===U.xc_o);
- return `<div class="top"><div><h1>DO cross-check</h1><p class="sub">The DO always bills. Each DO is compared item by item with its second record: the driver's signed copy for gym clients, the SKU count for everyone else.</p></div></div>
- ${pick1('xc_f',['All','Needs review','Gym (driver copy)','SKU count clients'],{wide:1})}
- <div class="grid g2" style="margin-top:14px"><section class="panel">${tbl(['Client · outlet','DO no.','OCR','Checked against','Status'],[])&&''}<div class="scroll"><table><thead><tr><th>Client · outlet</th><th>DO no.</th><th class="n">OCR</th><th>Against</th><th>Status</th></tr></thead><tbody>
- ${rows.map(({d,k})=>`<tr class="click" data-a="xco" data-v="${esc(d.id)}"><td><b>${esc(d.outlet)}</b> <small style="color:var(--mute)">${esc(clx(d.client).name)}${d.session?' '+esc(d.session):''}</small>${d.amended?' <span class="pill warn">AMENDED</span>':''}${d.replaced?' <span class="pill">OLD · check</span>':''}</td><td>${esc(d.doNo)}</td><td class="n">${Math.round(d.conf*100)}%</td><td>${clx(d.client).bags?'Bags only':clx(d.client).type==='A'?'Driver copy':'SKU count'}</td><td><span class="pill ${k.c}">${esc(k.s)}</span></td></tr>`).join('')}</tbody></table></div></section>
- <section class="panel">${o?(()=>{const {d,k}=o;return `<h2>${esc(clx(d.client).name)} · ${esc(d.outlet)}</h2><p class="sub" style="margin-top:0">DO ${esc(d.doNo)} · ${nice(d.date)} · photo by ${esc(d.by)} ${esc(d.at)}</p>${thumbs(recIds({ids:d.ph},{kind:'do',dept:'do',label:clx(d.client).name+' · '+d.outlet,what:'DO '+(d.doNo||'')+(d.session?' · '+d.session:''),date:d.date,at:d.at,by:d.by,path:clx(d.client).folder},d.ph&&d.ph.length?undefined:1))}<p><span class="pill ${k.c}">${esc(k.s)}</span> <small>${esc(k.why)}</small></p>${d.amended?'<div class="warnbox">Amended DO. The earlier DO and its tracker line are kept. Check both, then delete the wrong line in the tracker sheet.</div>':''}${d.replaced?'<div class="warnbox">An amended DO was uploaded after this one. Both lines are in the tracker. Check both, then delete the wrong line.</div>':''}
- ${k.rows.length?`<div class="scroll"><table><thead><tr><th>Item</th><th class="n">DO (bills)</th><th class="n">Torn</th><th class="n">${esc(k.src)}</th></tr></thead><tbody>${k.rows.map(r=>`<tr><td>${esc(r.i)}${r.grp?`<br><small style="color:var(--mute)">DO sizes ${esc(r.grp)}</small>`:''}</td><td class="n ${r.bad?'diff':''}">${r.doq}</td><td class="n">${r.torn||''}</td><td class="n ${r.bad?'diff':''}">${r.ref}${r.stain?` <small style="color:var(--mute)">(${r.stain} stain)</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
- ${k.c!=='ok'&&k.c!==''?`<div class="lbl">Resolve</div><textarea class="tin" rows="2" data-t="xc_note" placeholder="What did you find? e.g. recounted, DO correct">${esc(U.xc_note||'')}</textarea><div class="bg wide" style="margin-top:8px"><button class="b" data-a="resolve" data-v="Bill on DO as read">Bill on DO</button><button class="b" data-a="resolve" data-v="DO figure corrected after recount">Correct DO figure</button><button class="b" data-a="resolve" data-v="Raised with client (24h window)">Raise with client</button></div>`:''}`})():'<h2>Tap a DO</h2><p class="sub">See it item by item and resolve it. Resolved rows keep who did it, as the tracker\'s "Resolved By" column does.</p>'}</section></div>`;
-}
-
-/* ================= stock take ================= */
+/* DO status only. Cross-checking DOs against the driver copy / SKU count is done in the DO OCR CONTROL sheet, not in the app. */
+function check(d){if(d.state!=='read')return {s:'Reading',c:''};return {s:'Read',c:'ok'}}
 function stock(){
  const groups=[...new Set([...STOCK_GROUPS,...D.stock.map(s=>s.grp||'Other')])].filter(g=>D.stock.some(s=>(s.grp||'Other')===g));const g=U.st_g||'All';
  const done=D.stock.filter(s=>num('st_'+s.code)!==null).length;
@@ -1046,49 +1006,6 @@ async function wsRead(f){
   wsParse(X.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:false,defval:''}),'Excel')}
  catch(e){toast(L1('Could not read that Excel file. Check the internet, or save it as CSV and try again.','Excel ဖိုင်ကို ဖတ်မရပါ။ အင်တာနက် စစ်ပါ၊ သို့မဟုတ် CSV အဖြစ် သိမ်းပြီး ထပ်ကြိုးစားပါ။'))}}
 
-/* ================= roster builder: HR's Factory Roster Builder, hosted in the app =================
-   roster.html is the same generator HR uses today (staff, shifts, off-day rules, cover, leave, breaks).
-   Publishing turns the month into weekly Work schedules that staff see straight away. */
-function rosterView(){const u=encodeURIComponent(me.name);
- return `<div class="top"><div><h1>Roster builder</h1><p class="sub">Generate the factory off days and break times. Tap <b>Publish to app + Google Sheets</b> and staff see it under Work schedule straight away.</p></div></div>
- <p class="note" style="margin-top:0"><span>Only these people can open it:</span> <span class="notr">${esc((D.cfg.rosterUsers||[]).join(', '))}</span> <span>and the Superadmin. Change the list in Settings → Staff.</span></p>
- <button class="btn ghost" style="margin-bottom:10px" data-a="rfull">⛶ ${L1('Full screen','မျက်နှာပြင် အပြည့်')}</button>
- <div id="rosterSlot" class="rosterf"></div>`}
-/* The roster frame lives outside #root, so the app's redraws (every 20 s, and on taps) never reload it and lose work.
-   It is laid over #rosterSlot, or fills the screen in full-screen mode. */
-let RHOST=null;
-function rosterSync(){const slot=me&&tab==='roster'?root.querySelector('#rosterSlot'):null;
- if(!slot){if(RHOST)RHOST.style.display='none';return}
- if(!RHOST||RHOST.dataset.u!==me.id){if(RHOST)RHOST.remove();RHOST=document.createElement('div');RHOST.dataset.u=me.id;
-  RHOST.innerHTML='<iframe src="roster.html?u='+encodeURIComponent(me.name)+'" title="Roster builder" style="width:100%;height:100%;border:0;display:block;background:#fff"></iframe><button type="button" class="rfx">✕ '+L1('Exit full screen','မျက်နှာပြင် အပြည့်မှ ထွက်မည်')+'</button>';
-  RHOST.querySelector('.rfx').onclick=()=>{U.rfull=0;render()};document.body.appendChild(RHOST)}
- RHOST.style.display='block';RHOST.style.visibility=U.menu&&!U.rfull?'hidden':'';RHOST.className=U.rfull?'rhost full':'rhost';
- if(U.rfull){RHOST.style.top=RHOST.style.left=RHOST.style.width=RHOST.style.height=''}
- else{const r=slot.getBoundingClientRect();RHOST.style.top=(r.top+window.scrollY)+'px';RHOST.style.left=(r.left+window.scrollX)+'px';RHOST.style.width=r.width+'px';RHOST.style.height=r.height+'px'}}
-window.addEventListener('resize',()=>rosterSync());
-/* the Roster builder (roster.html, same origin) reads and saves its shared setup through these */
-const fmtTs=t=>t?new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
-window.LTP_ROSTER={
- async load(){const r=await SB.from('roster_setup').select('*').eq('id',1).maybeSingle();if(r.error)throw r.error;
-  if(!r.data){let m={};try{m=JSON.parse(localStorage.getItem('ltp-roster-v1'))||{}}catch(e){}return {user:me.name,data:m.data||null,version:0,updatedAt:'',updatedBy:''}}   // first time: start from this browser's old copy
-  return {user:me.name,data:JSON.stringify(r.data.data),version:r.data.version,updatedAt:fmtTs(r.data.updated_at),updatedBy:nmOf(r.data.updated_by)}},
- async version(){const r=await SB.from('roster_setup').select('version,updated_at,updated_by').eq('id',1).maybeSingle();if(r.error)throw r.error;const x=r.data||{};return {version:x.version||0,updatedAt:fmtTs(x.updated_at),updatedBy:nmOf(x.updated_by)}},
- async save(json,base){const c=await SB.from('roster_setup').select('version').eq('id',1).maybeSingle();if(c.error)throw c.error;const v=c.data?c.data.version:0;
-  if(base!=null&&v!==base){const r=await window.LTP_ROSTER.load();r.conflict=true;return r}
-  const row={id:1,data:JSON.parse(json),version:v+1,updated_by:me.id,updated_at:new Date().toISOString()};const w=await SB.from('roster_setup').upsert(row);if(w.error)throw w.error;
-  return {version:v+1,updatedAt:fmtTs(row.updated_at),updatedBy:me.name}}};
-function rosterPublish(p,by){if(!p)return;sb({op:'insert',t:'schedule_exports',row:{id:uid(),payload:p}});
- if(!/work/i.test(p.tabName||'')){toast(L1('Break times saved · copying to Google Sheets','အနားယူချိန်များ သိမ်းပြီး · Google Sheets သို့ ကူးနေသည်'));return}
- const rows=p.rows||[],h=p.headerRows||4,dates=rows[3]||[],y=+p.year,m=+p.month;
- const iso=c=>{const [d,mo]=String(c||'').split('/').map(Number);if(!d||!mo)return null;let yy=y;if(m===1&&mo===12)yy--;if(m===12&&mo===1)yy++;return yy+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
- const cols=[];for(let c=2;c<dates.length;c++){const d=iso(dates[c]);if(d)cols.push([c,d])}
- const weeks={};cols.forEach(([c,d])=>{const w=wsMon(d);(weeks[w]=weeks[w]||[]).push([c,d])});
- const body=[];let dep='';for(let i=h;i<rows.length;i++){const r=rows[i]||[];if(!r.length||r.every(x=>!String(x).trim())){continue}if(!String(r[1]||'').trim()||/^No\. of staff|on duty$/i.test(r[1])||/^(RULE CHECK|RULES)$/.test(r[0]))break;if(String(r[0]).trim())dep=String(r[0]).trim();body.push([dep,r])}
- const deps=[...new Set(body.map(b=>b[0]))];let n=0;
- Object.entries(weeks).forEach(([w,cs])=>{const days=wsDays(w);const groups=deps.map(g=>({g,rows:body.filter(b=>b[0]===g).map(([,r])=>[r[1],...days.map(d=>{const x=cs.find(c=>c[1]===d);return x?String(r[x[0]]||''):''})])}));
-  D.ws=D.ws.filter(x=>!(x.week===w&&x.team==='factory'));const e={week:w,team:'factory',groups,by:by||me.name,at:TD.split('-').reverse().join('/')+' '+hhmm(),src:'Roster builder'};D.ws.push(e);wsPut(e);n++});
- toast(n+' week'+(n===1?'':'s')+' published to Work schedule · copying to Google Sheets')}
-window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='roster-publish')return;if(!can('R'))return;rosterPublish(e.data.payload,e.data.by)});
 /* ================= manuals ================= */
 /* A manual can hold: pictures at the top (hero), numbered steps (with or without photos), a table, a note and full-page pictures.
    Supervisors can edit any of it in place; uploaded photos live in the photo store and are referenced as ph:<id>. */
@@ -1173,7 +1090,7 @@ async function loadHist(){U.histAt=Date.now();U.histErr=0;const from=addDays(TD,
   if(r.error)throw r.error;if(od.error)throw od.error;
   const pool=[...od.data.map(doOf),...D.dos.filter(x=>x.date>=cut)];const by={};r.data.forEach(x=>by[x.day]=x);const H=[];
   for(let b=30;b>=1;b--){const d=addDays(TD,-b),x=by[d]||{},w=x.washers||{},cap={};Object.entries(w).forEach(([k,n])=>{const c=capOf(k);cap[c]=(cap[c]||0)+n});
-   H.push({date:d,imp:+x.imp||0,was:Object.values(w).reduce((a,n)=>a+n,0),dry:+x.dry||0,exp:+x.pck||0,cap,lpg:+x.lpg||0,mis:pool.filter(o=>o.date===d&&!o.void&&check(o).c==='bad').length})}
+   H.push({date:d,imp:+x.imp||0,was:Object.values(w).reduce((a,n)=>a+n,0),dry:+x.dry||0,exp:+x.pck||0,cap,lpg:+x.lpg||0})}
   D.hist=H}
  catch(e){console.error(e);U.histErr=1;U.histAt=Date.now()-540000}   // try again in about a minute
  if(me)render()}
@@ -1182,7 +1099,7 @@ function report(){
  const per=U.rp||'Week';const n={Day:1,Week:7,Month:30}[per];if(!U.histAt||Date.now()-U.histAt>600000||U.histFor!==TD){U.histFor=TD;loadHist()}const h=histRows(n);
  const tw=D.entries.filter(e=>e.date===TD&&e.dept==='was');const tcap={};tw.forEach(e=>{const c=capOf(e.v.washer);tcap[c]=(tcap[c]||0)+1});
  const lp=D.entries.filter(e=>e.date===TD&&e.dept==='gas'&&e.v.kind==='lpg').pop();
- const todayRow={date:TD,imp:deptFigure('imp')[0],was:deptFigure('was')[0],dry:deptFigure('dry')[0],exp:deptFigure('pck')[0],mis:D.dos.filter(d=>d.date===TD&&!d.void&&check(d).c==='bad').length,cap:tcap,lpg:lp?+lp.v['Used today']||0:0};
+ const todayRow={date:TD,imp:deptFigure('imp')[0],was:deptFigure('was')[0],dry:deptFigure('dry')[0],exp:deptFigure('pck')[0],cap:tcap,lpg:lp?+lp.v['Used today']||0:0};
  const rows=[...h,todayRow];U.rpRows=rows;const sum=k=>rows.reduce((a,r)=>a+r[k],0);const mx=Math.max(...rows.map(r=>r.was),1);
  const caps=[...new Set(rows.flatMap(r=>Object.keys(r.cap||{}).map(Number)))].filter(c=>rows.some(r=>(r.cap||{})[c])).sort((a,b)=>b-a);
  const t=r=>rowKg(r)/1000;const T=rows.reduce((a,r)=>a+t(r),0);const G=sum('lpg');const kgG=G*D.cfg.lpgKg;const per1=(g,tn)=>tn?fmt(g*D.cfg.lpgKg/tn):'–';
@@ -1190,7 +1107,7 @@ function report(){
  const wk={};rows.forEach(r=>{const k=weekStart(r.date);const w=wk[k]=wk[k]||{loads:0,kg:0,lpg:0,days:0};w.loads+=r.was;w.kg+=rowKg(r);w.lpg+=r.lpg;w.days++});
  const bc=cl(U.rb_c||'IMPERIAL');const dos=D.dos.filter(d=>d.client===bc.key);const items=[...new Set(dos.flatMap(d=>Object.keys(d.ocr)))];
  return `<div class="top"><div><h1>${per==='Day'?'Daily':per==='Week'?'Weekly':'Monthly'} report</h1><p class="sub">Built live from what staff tapped in. Copy into Excel or email it out.</p>${per!=='Day'&&U.histErr?'<p class="note" style="color:var(--bad)">Past days could not be loaded. Trying again in a minute.</p>':per!=='Day'&&!D.hist.length?'<p class="note">Loading past days…</p>':''}</div>${pick1('rp',['Day','Week','Month'])}</div>
- <div class="grid kpis" style="margin-bottom:16px"><div class="panel kpi t-imp" style="border:0"><small>Bags imported</small><b>${fmt(sum('imp'))}</b></div><div class="panel kpi t-was" style="border:0"><small>Washer loads</small><b>${fmt(sum('was'))}</b></div><div class="panel kpi t-tf" style="border:0"><small>Tonnes processed</small><b>${fmt(T)} t</b><span>${fmt(T/rows.length)} t a day</span></div><div class="panel kpi t-gas" style="border:0"><small>LPG used</small><b>${fmt(G)} cyl</b><span>${fmt(kgG)} kg · ${per1(G,T)} kg per tonne</span></div><div class="panel kpi t-dry" style="border:0"><small>Dryer loads</small><b>${fmt(sum('dry'))}</b></div><div class="panel kpi t-exp" style="border:0"><small>Pieces / bags exported</small><b>${fmt(sum('exp'))}</b></div><div class="panel kpi t-att" style="border:0"><small>DO mismatches</small><b>${fmt(sum('mis'))}</b></div></div>
+ <div class="grid kpis" style="margin-bottom:16px"><div class="panel kpi t-imp" style="border:0"><small>Bags imported</small><b>${fmt(sum('imp'))}</b></div><div class="panel kpi t-was" style="border:0"><small>Washer loads</small><b>${fmt(sum('was'))}</b></div><div class="panel kpi t-tf" style="border:0"><small>Tonnes processed</small><b>${fmt(T)} t</b><span>${fmt(T/rows.length)} t a day</span></div><div class="panel kpi t-gas" style="border:0"><small>LPG used</small><b>${fmt(G)} cyl</b><span>${fmt(kgG)} kg · ${per1(G,T)} kg per tonne</span></div><div class="panel kpi t-dry" style="border:0"><small>Dryer loads</small><b>${fmt(sum('dry'))}</b></div><div class="panel kpi t-exp" style="border:0"><small>Pieces / bags exported</small><b>${fmt(sum('exp'))}</b></div></div>
  <div class="grid g2e" style="margin-bottom:16px"><section class="panel"><h2>Tonnes processed per day</h2><div class="chart">${rows.map(r=>`<div style="height:${t(r)/mxT*100}%;background:var(--mtS)" data-t="${nice(r.date)}: ${fmt(t(r))} t"></div>`).join('')}</div><div class="axis"><span>${nice(rows[0].date)}</span><span>${nice(rows[rows.length-1].date)}</span></div></section>
  <section class="panel"><h2>LPG used per day</h2><div class="chart">${rows.map(r=>`<div style="height:${r.lpg/Math.max(...rows.map(x=>x.lpg),1)*100}%;background:var(--pcS)" data-t="${nice(r.date)}: ${r.lpg} cyl"></div>`).join('')}</div><div class="axis"><span>${nice(rows[0].date)}</span><span>${nice(rows[rows.length-1].date)}</span></div></section></div>
  <section class="panel" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Tonnage and gas by day</h2><button class="mini" data-a="csvton">Copy as CSV</button></div>
@@ -1203,7 +1120,7 @@ function report(){
  <div class="grid g2"><section class="panel"><h2>Washer loads per day</h2><div class="chart">${rows.map(r=>`<div style="height:${r.was/mx*100}%" data-t="${nice(r.date)}: ${r.was}"></div>`).join('')}</div><div class="axis"><span>${nice(rows[0].date)}</span><span>${nice(rows[rows.length-1].date)}</span></div></section>
  <section class="panel"><h2>Month-end billing preview</h2>${pick1('rb_c',D.clients.map(c=>({v:c.key,l:c.name})),{wide:1})}
  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Outlet</th>${items.map(i=>`<th class="n">${esc(i)}</th>`).join('')}<th>Status</th></tr></thead><tbody>${bc.outlets.filter(o=>dos.find(d=>d.outlet===o)).map(o=>{const ds=dos.filter(d=>d.outlet===o);return `<tr><td>${esc(o)}</td>${items.map(i=>`<td class="n">${ds.reduce((a,d)=>a+(+d.ocr[i]||0),0)||''}</td>`).join('')}<td>${ds.map(d=>{const k=check(d);return `<span class="pill ${k.c}">${esc(k.s)}</span>`}).join(' ')}</td></tr>`}).join('')||`<tr><td colspan="${items.length+2}" class="empty">No DOs for ${esc(bc.name)} yet this month.</td></tr>`}</tbody></table></div>
- <p class="note">Same layout as the tracker's SUMMARY tab: DO quantities per outlet per item. Unresolved mismatches are flagged before invoicing.</p>
+ <p class="note">Same layout as the tracker's SUMMARY tab: DO quantities per outlet per item. Status shows whether the DO reader has read each DO.</p>
  <div class="bg wide" style="margin-top:8px"><button class="b" data-a="csv">Copy as CSV</button><button class="b ${U.rpm?'on':''}" data-a="mailrep">Email every Monday${(D.cfg.reportMail||[]).length?' · '+D.cfg.reportMail.length:''}</button></div>
  ${U.rpm?`<div class="card2" style="margin-top:10px"><div class="lbl">Report emails</div><p class="note" style="margin-top:0">Every Monday morning the Drive Sync emails last week's report (Monday to Sunday) to these addresses. A GAS EMERGENCY is emailed to them too.</p>${can(3)?LE('cfg.reportMail','name@tinylaundries.com'):`<p class="note notr">${esc((D.cfg.reportMail||[]).join(', ')||'–')}</p><p class="note">Only a manager can change this list.</p>`}</div>`:''}</section></div>`;
 }
@@ -1211,7 +1128,7 @@ function report(){
 /* ================= settings: every list in the app is editable here ================= */
 /* who sees which settings tab: 2 Supervisor, 3 Manager, 4 Superadmin */
 const SET_TABS=[['Departments & checks',2],['Machines & lists',2],['Stock items',2],['Staff',2],['Manuals',2],['Clients & SKUs',3],['Packing & export',3],['DO OCR',3],['Language',3],['Problems',3],['Storage & clean-up',4]];
-const ACCESS=[['Departments: entries, checks and photos',1],['DO upload, SKU count and Stock take',1],['Live board, Manuals and How to',1],['Photos: view today and yesterday',1],['Photos: view the last 2 months',2],['DO cross-check: view and resolve',2],['Reports: daily, weekly, monthly',2],['Settings: departments, checks, machines, stock items, manuals',2],['Staff: add staff, reset PIN, mark on leave',2],['Staff: change roles, remove resigned staff',3],['Settings: clients, SKUs, packing & export, DO OCR, Burmese wording',3],['Give someone the Manager or Admin role',4],['Clear old task and packing photos (every 2 weeks)',4]];
+const ACCESS=[['Departments: entries, checks and photos',1],['DO upload, SKU count and Stock take',1],['Live board, Manuals and How to',1],['Photos: view today and yesterday',1],['Photos: view the last 2 months',2],['Reports: daily, weekly, monthly',2],['Settings: departments, checks, machines, stock items, manuals',2],['Staff: add staff, reset PIN, mark on leave',2],['Staff: change roles, remove resigned staff',3],['Settings: clients, SKUs, packing & export, DO OCR, Burmese wording',3],['Give someone the Manager or Admin role',4],['Clear old task and packing photos (every 2 weeks)',4]];
 /* demo storage figures: about 260 task + packing photos a day at 0.3 MB, and 40 DO photos a day at 0.35 MB since Jan 2025 */
 /* Settings → Storage & clean-up: real figures from storage_stats (supabase/012), Superadmin only */
 let STG=null,PLOG=[],STGAT=0;
@@ -1260,7 +1177,7 @@ function ncCard(){
  ${ER('Items',LE('ncDraft.items','New item')+`<p class="note">Tap to add a billing name already in use:</p><div class="bg" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr))">${known.map(i=>`<button class="b ${d.items.includes(i)?'on':''}" style="min-height:34px;font-size:12.5px" data-a="ncitem" data-v="${esc(i)}">${esc(i)}</button>`).join('')}</div>${newCols.length?`<p class="note">New billing column${newCols.length>1?'s':''} on its tracker: <b>${esc(newCols.join(', '))}</b>. Use the exact name the invoice uses.</p>`:''}`)}
  ${ER('Synonyms',LE('ncDraft.syn','WRITTEN AS = Billing name')+'<p class="note">Other words staff or the DO use for an item, e.g. DUVET = Duvet Cover.</p>')}
  <div class="lbl">4 · Where each outlet appears</div>${grid}
- <p class="note">DO upload, SKU count, DO cross-check, Reports and Manuals pick the client up by themselves.</p>
+ <p class="note">DO upload, SKU count, Reports and Manuals pick the client up by themselves.</p>
  <button class="btn full" data-a="ncsave" ${ok?'':'disabled'}>Save client everywhere</button>${!ok&&NAME&&others.some(c=>c.key===NAME.replace(/[^A-Z0-9]/g,''))?'<p class="note" style="color:var(--bad)">A client with this name already exists.</p>':''}</div>`}
 const ER=(label,html)=>`<div class="erow"><b>${esc(label)}</b><div>${html}</div></div>`;
 const TOG=(path,on,label)=>`<button class="b ${on?'on':''}" style="min-height:40px" data-a="tog" data-k="${esc(path)}">${esc(label)}</button>`;
@@ -1293,8 +1210,8 @@ function settings(){
  if(t==='Staff'){const cur=D.staff.map((s,i)=>[s,i]).filter(([s])=>!s.left),gone=D.staff.map((s,i)=>[s,i]).filter(([s])=>s.left);const SA=me.role==='Superadmin';
   body=`<p class="sub" style="margin-top:0">Changes here take effect straight away on every phone. New people and PIN resets get a start PIN that you hand over; they choose their own PIN at first login.</p>
   ${can(3)?`<div class="le" style="margin:0 0 12px"><span class="add"><input data-ladd="newstaff" placeholder="New staff name"><button data-a="newstaff">Add staff</button></span></div>`:'<p class="note">Adding people and resetting PINs is done by a manager.</p>'}
-  <div class="scroll"><table><thead><tr><th>Name</th><th>Role</th>${SA?'<th>Roster builder</th>':''}<th></th></tr></thead><tbody>${cur.map(([s,i])=>`<tr><td class="notr"><input class="tin" style="min-width:150px" data-sname="${i}" value="${esc(s.name)}" ${canRole(s.role,s)?'':'disabled'}></td><td><div class="bg" style="grid-template-columns:repeat(4,minmax(70px,1fr))">${Object.keys(LEVEL).map(r=>`<button class="b ${s.role===r?'on':''}" style="min-height:38px" data-a="role" data-k="${i}" data-v="${r}" ${s.role!==r&&!canRole(r,s)?'disabled':''}>${r}</button>`).join('')}</div></td>${SA?`<td><button class="b ${s.roster?'on':''}" style="min-height:38px" data-a="sroster" data-v="${i}">${s.roster?'✓ Yes':'No'}</button></td>`:''}<td style="white-space:nowrap"><button class="mini" data-a="pin" data-v="${i}" ${canRole(s.role,s)?'':'disabled'}>Reset PIN</button> ${can(3)&&s.id!==me.id&&canRole(s.role,s)?`<button class="mini" style="color:var(--bad)" data-a="resign" data-v="${i}">Resigned</button>`:''}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">Reset PIN gives a new start PIN and unlocks a locked name. Resigned removes them from the login screen; their past entries and photos keep their name.${SA?'':' Only the Superadmin can change Managers, the Superadmin and Roster builder access.'}</p>
+  <div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th></th></tr></thead><tbody>${cur.map(([s,i])=>`<tr><td class="notr"><input class="tin" style="min-width:150px" data-sname="${i}" value="${esc(s.name)}" ${canRole(s.role,s)?'':'disabled'}></td><td><div class="bg" style="grid-template-columns:repeat(4,minmax(70px,1fr))">${Object.keys(LEVEL).map(r=>`<button class="b ${s.role===r?'on':''}" style="min-height:38px" data-a="role" data-k="${i}" data-v="${r}" ${s.role!==r&&!canRole(r,s)?'disabled':''}>${r}</button>`).join('')}</div></td><td style="white-space:nowrap"><button class="mini" data-a="pin" data-v="${i}" ${canRole(s.role,s)?'':'disabled'}>Reset PIN</button> ${can(3)&&s.id!==me.id&&canRole(s.role,s)?`<button class="mini" style="color:var(--bad)" data-a="resign" data-v="${i}">Resigned</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note">Reset PIN gives a new start PIN and unlocks a locked name. Resigned removes them from the login screen; their past entries and photos keep their name.${SA?'':' Only the Superadmin can change Managers and the Superadmin.'}</p>
   ${gone.length?`<div class="lbl">Former staff (${gone.length})</div>${gone.map(([s,i])=>`<div class="card2" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span><b class="notr">${esc(s.name)}</b><br><small style="color:var(--mute)">Left ${nice(s.left)}</small></span>${can(3)&&canRole(s.role,s)?`<button class="mini" data-a="restore" data-v="${i}">Restore</button>`:''}</div>`).join('')}<p class="note">They cannot log in. Restoring gives them a new start PIN.</p>`:''}
   <div class="lbl">Who can do what</div>${accessTable()}`}
  if(t==='Manuals')body=`<p class="sub" style="margin-top:0">Upload a new instruction when a client comes on board or a process changes. Staff see it under Manuals straight away.</p><div class="lbl">Show it under</div>${pick1('mu_g',['All',...D.depts.map(d=>d.name),'DO upload','SKU count',...D.clients.map(c=>c.name)])}<div class="lbl">Type</div>${pick1('mu_k',['SOP','Work instruction','Safety','Handbook','Client onboarding'])}
@@ -1370,18 +1287,17 @@ const G=[
  {id:'stock',ic:'📋',t:'Stock take',go:['stock'],steps:[['Tap a group, or All to see everything.',['!Detergent','Plastic','Cleaning Agents']],['Tap the Counted box for each item.',['Counted 12']],['Key what is really on the shelf.',[]],['Restock means the count is at or below the level your supervisor set. They see it on the Live board.',['Restock']],['Tap Submit stock take.',['!Submit stock take']]]},
  {id:'manuals',ic:'📚',t:'Manuals',go:['docs'],steps:[['Tap your area, or search.',['!Wash','Dry','Export']],['Tap the manual to open it.',['Wash · Start of shift']]]},
  {id:'access',ic:'🔑',t:'Who can do what',steps:[]},
- {id:'xcheck',ic:'⚖️',t:'DO cross-check',lv:2,go:['check'],steps:[['Tap Needs review to see problems first.',['!Needs review','All']],['Tap a DO to see it item by item. Red numbers are different.',['WG · MISMATCH']],['Write what you found, then tap one button. Your name is saved.',['Bill on DO','Correct DO figure','Raise with client']]]},
- {id:'reports',ic:'📊',t:'Reports',lv:2,go:['rep'],steps:[['Tap Day, Week or Month.',['Day','!Week','Month']],['See bags, washer loads, tonnes, gas and DO mismatches.',[]],['Tap Copy as CSV to paste into Excel.',['Copy as CSV']]]},
+ {id:'reports',ic:'📊',t:'Reports',lv:2,go:['rep'],steps:[['Tap Day, Week or Month.',['Day','!Week','Month']],['See bags, washer loads, tonnes and gas.',[]],['Tap Copy as CSV to paste into Excel.',['Copy as CSV']]]},
  {id:'cleanup',ic:'🧹',t:'Clear old photos',lv:4,go:['set'],steps:[['Settings → Storage & clean-up.',['!Storage & clean-up']],['Tap the red Clear button. It shows how many photos are older than 7 days.',['!Clear']],['Check the number and tap Clear photos. The photos leave the app; the Drive copy stays.',['!Clear photos']]],tip:'The last 7 days are always kept, and so is any photo not yet copied to Drive.'},
  {id:'settings',ic:'⚙️',t:'Settings and staff',lv:2,go:['set'],steps:[['Pick a tab. You only see the tabs your role can change.',['!Staff','Machines & lists']],['New staff: type the name, tap Add staff. Their first PIN is 0000.',['Add staff']],['Someone resigned? A manager taps Resigned. Their old entries keep their name.',['Resigned']],['Forgot PIN or locked? Tap Reset PIN.',['Reset PIN']]]}];
 function guide(){const all=G.filter(g=>can(g.lv||1));const g=all.find(x=>x.id===U.gd);
- const steps=g?(g.id==='access'?`<p class="sub" style="margin-top:0">Everyone works in every department. Supervisor and above also see DO cross-check, Reports and Settings.</p>${accessTable()}`:`<ol class="gsteps">${g.steps.map(([t,ch],i)=>`<li><i>${i+1}</i><div><p>${esc(t)}</p>${ch.length?`<div class="gchips" style="${hue('gc'+g.id+i)}">${ch.map(c=>`<span class="b ${c[0]==='!'?'on':''}">${esc(c.replace(/^!/,''))}</span>`).join('')}</div>`:''}</div></li>`).join('')}</ol>${g.tip?`<p class="gtip">💡 ${esc(g.tip)}</p>`:''}`):'';
+ const steps=g?(g.id==='access'?`<p class="sub" style="margin-top:0">Everyone works in every department. Supervisor and above also see Reports and Settings.</p>${accessTable()}`:`<ol class="gsteps">${g.steps.map(([t,ch],i)=>`<li><i>${i+1}</i><div><p>${esc(t)}</p>${ch.length?`<div class="gchips" style="${hue('gc'+g.id+i)}">${ch.map(c=>`<span class="b ${c[0]==='!'?'on':''}">${esc(c.replace(/^!/,''))}</span>`).join('')}</div>`:''}</div></li>`).join('')}</ol>${g.tip?`<p class="gtip">💡 ${esc(g.tip)}</p>`:''}`):'';
  return `<div class="top"><div><h1>How to use the app</h1>${U.gd?'':'<p class="sub">Tap what you want to do and follow the steps. The buttons in each step look the same as in the app.</p>'}</div></div>
  ${g?(()=>{const i=all.indexOf(g),nx=all[i+1];return `<button class="mini" data-a="gd" data-v="" style="margin-bottom:10px">← All guides</button><section class="panel" style="margin-bottom:16px"><h2 style="margin:0 0 4px">${g.ic} ${esc(g.t)}</h2>${steps}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${g.go?`<button class="btn sm" data-a="gogd" data-v="${g.id}">Try it now →</button>`:''}${nx?`<button class="btn ghost sm" data-a="gd" data-v="${nx.id}">Next: ${nx.ic} ${esc(nx.t)}</button>`:''}</div></section>`})():''}
  ${g?'':`<div class="gtopics">${all.map(x=>`<button class="gt ${U.gd===x.id?'on':''}" style="${hue('g'+x.id)}" data-a="gd" data-v="${x.id}"><span>${x.ic}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`}`}
 
 /* ================= render + actions ================= */
-const VIEWS={home,ws:workSched,roster:rosterView,photos:photoView,dept:deptView,do:doUp,sku:skuCount,check:xcheck,stock,docs,rep:report,set:settings,how,guide};
+const VIEWS={home,ws:workSched,photos:photoView,dept:deptView,do:doUp,sku:skuCount,stock,docs,rep:report,set:settings,how,guide};
 let npTarget=null;
 /* A screen that hits bad data shows this panel instead of taking the whole app down; the error is logged to Problems for managers. */
 function viewFail(e){console.error(e);logFail(e,tab);return `<section class="panel"><h2>⚠️ <span>This screen hit an error</span></h2><p class="sub" style="margin-top:0">The rest of the app still works: pick another screen from the menu. The error was sent to Settings → Problems automatically.</p><p class="note notr" style="word-break:break-word">${esc(String(e&&e.message||e).slice(0,300))}</p>${tab!=='home'?'<button class="btn ghost full" data-a="tab" data-v="home">Back to Live board</button>':''}</section>`}
@@ -1429,12 +1345,11 @@ function render(keep=true){
 }
 function render1(keep){
  const y=window.scrollY;
- if(!me){if(RHOST){RHOST.remove();RHOST=null}login();return}
+ if(!me){login();return}
  const t=TABS.find(x=>x[0]===tab&&x.length>1);if(!t||!can(t[2]))tab='home';
  GR=[];let body;try{body=VIEWS[tab]()+zoomV()}catch(e){body=viewFail(e)}
  try{root.innerHTML=shell(`<div class="tbar">🧪 <b>Test build.</b> <span>Everything you key in saves for real and is copied to Google Drive.</span></div>`+body)}catch(e){bootFail(e,true);logFail(e,'menu')}
  if(keep)window.scrollTo(0,y);
- rosterSync();
  if(npTarget){const el=root.querySelector(`[data-n="${CSS.escape(npTarget)}"]`);if(el)el.focus({preventScroll:true});else closeNP()}
 }
 function openNP(el){npTarget=el.dataset.n;const l=el.dataset.l||'Enter number';document.getElementById('npLabel').textContent=lang==='my'?(trS(l)||l):l;npEl.classList.add('on')}
@@ -1490,7 +1405,7 @@ const A={
  logout(){me=null;U.menu=false;closeNP();SB.auth.signOut().finally(()=>loadNames().catch(()=>{}).finally(()=>render(false)))},
  tab(v){tab=v;U.menu=false;U.zoom=null;closeNP();render(false);window.scrollTo(0,0)},
  menu(){U.menu=!U.menu;render()},dept(v){dept=v;closeNP();render(false)},godept(v){tab='dept';dept=v;render(false)},
- pick(v,k){U[k]=U[k]===v&&k!=='stab'&&k!=='dr_stage'&&k!=='xc_f'&&k!=='rp'&&k!=='dg'?undefined:v;if(k==='xc_f')U.xc_o=null;render()},
+ pick(v,k){U[k]=U[k]===v&&k!=='stab'&&k!=='dr_stage'&&k!=='rp'&&k!=='dg'?undefined:v;render()},
  pickc(v,k){U[k]=v;if(k==='do_c'){U.do_o=undefined;U.do_s=undefined;U.do_ph=[]}if(k==='sk_c'){clr('sk_');U.sk_c=v}render()},
  picko(v,k){const c=cl(U.sk_c);clr('sk_');U.sk_c=c.key;U.sk_o=v;const ex=D.counts.find(x=>x.client===c.key&&x.outlet===v&&x.date===deliveryDate());if(ex){Object.entries(ex.qty).forEach(([i,q])=>{U['sk_c_'+i]=q.c;if(c.stain)U['sk_s_'+i]=q.s});U.sk_tc={...ex.tc};if(ex.tcOnly!==null)U.sk_tct=ex.tcOnly;U.sk_bags=ex.bags;U.sk_rem=ex.remark}render()},
  multi(v,k){let a=U[k]||[];if(a.includes(v))a=a.filter(x=>x!==v);else{if(k==='wa_i'){const combo=D.cfg.comboItems;if(!combo.includes(v))a=a.filter(x=>combo.includes(x));if(a.filter(x=>!combo.includes(x)).length+(combo.includes(v)?0:1)>1)a=a.filter(x=>combo.includes(x))}a=[...a,v]}U[k]=a;render()},
@@ -1552,8 +1467,8 @@ const A={
  tcrm(v){delete U.sk_tc[v];render()},
  skusave(){const c=cl(U.sk_c),dd=deliveryDate();const qty={};c.items.forEach(i=>{const a=num('sk_c_'+i),b=c.stain?num('sk_s_'+i):null;if(a!==null||b!==null)qty[i]={c:a||0,s:b||0}});
   D.counts=D.counts.filter(x=>!(x.client===c.key&&x.outlet===U.sk_o&&x.date===dd));D.counts.push({id:'c'+Date.now(),client:c.key,outlet:U.sk_o,date:dd,by:me.name,at:hhmm(),qty,tc:{...(U.sk_tc||{})},tcOnly:num('sk_tct'),bags:num('sk_bags')||0,remark:U.sk_rem||''});{const x=D.counts[D.counts.length-1];sb({op:'upsert',t:'sku_counts',on:'client,outlet,count_date',row:{client:x.client,outlet:x.outlet,count_date:x.date,qty:x.qty,tc:{sizes:x.tc,tcOnly:x.tcOnly,bags:x.bags,remark:x.remark}}})}
-  const d=D.dos.find(x=>x.client===c.key&&x.outlet===U.sk_o&&x.date===dd);toast('SKU count saved for '+U.sk_o+(d?' · DO check: '+check(d).s:''));const k=c.key;clr('sk_');U.sk_c=k;render()},
- xco(v){U.xc_o=v;U.xc_note='';render()},
+  const d=D.dos.find(x=>x.client===c.key&&x.outlet===U.sk_o&&x.date===dd);toast('SKU count saved for '+U.sk_o);const k=c.key;clr('sk_');U.sk_c=k;render()},
+
  drygo(){tab='dept';dept='dry';U.dr_stage='2';render(false)},
  deptdocs(v){const l=D.docs.filter(x=>docIn_(x,v));U.dg=l.length?v:'All';U.dq='';U.do_open=l.length===1?l[0].code:null;tab='docs';render(false)},
  ro(v,k){U.ro=U.ro===k?undefined:k;render()},
@@ -1561,7 +1476,7 @@ const A={
  phdraw(v){markup(v)},
  imedit(v){const e=D.entries.find(x=>x.id===v);if(!e)return;U.im_l=e.v.lorry;U.im_o=e.v.outlet;U.im_s=e.v.session||U.im_s;U.im_pf=null;render();window.scrollTo({top:0,behavior:'smooth'})},
  imundo(v){const e=D.entries.find(x=>x.id===v);if(!e)return;ask(L1('Undo this entry?','ဤထည့်သွင်းမှုကို ဖျက်မလား?'),e.v.lorry+' · '+imLab(e)+' · '+(e.v.BAGS||0)+' bags, by '+e.by+' '+e.time+'. '+L1("It is removed from today's import. The change is logged with your name.",'ယနေ့ import မှ ဖယ်ရှားမည်။ သင့်အမည်ဖြင့် မှတ်တမ်းတင်မည်။'),L1('Undo entry','ဖျက်မည်'),()=>{voidEntry(e);if(U.im_pf===e.id){clr('im_n_');U.im_pf=null}toast(imLab(e)+' entry undone');render()},true)},
- rfull(){U.rfull=1;render()},
+
  phrm(v,k){PEND[k]=(PEND[k]||[]).filter(p=>p.id!==v);delPh(v);if(k!=='pk_ph'&&k!=='do_ph_n')U[k]=PEND[k].length||undefined;render()},
  pfd(v){U.pf_d=v;render()},
  skhd(v){U.sk_hd=v;U.sk_ho=undefined;render()},
@@ -1581,7 +1496,7 @@ const A={
    removed+=up.data.length;gone_.forEach(delPh);toast(L1('Clearing… '+removed.toLocaleString('en-GB'),'ရှင်းနေသည်… '+removed.toLocaleString('en-GB')))}
   if(removed){const lg=await SB.from('purge_log').insert({block:'to '+cut,months:nice(cut),what:'All photos older than '+KEEPD+' days',removed});if(lg.error)console.error(lg.error)}
   toast(err?L1('Stopped after '+removed+' photos: ','ဓာတ်ပုံ '+removed+' ပုံ အပြီး ရပ်သွားသည်: ')+err:L1('Cleared '+removed.toLocaleString('en-GB')+' photos · logged with your name','ဓာတ်ပုံ '+removed.toLocaleString('en-GB')+' ပုံ ရှင်းပြီး · သင့်အမည်ဖြင့် မှတ်တမ်းတင်ပြီး'));loadStorage(true)},true)},
- resolve(v){D.resolved[U.xc_o]={by:me.name,note:(U.xc_note||'').trim()||v};sb({op:'upsert',t:'do_resolutions',on:'do_id',row:{do_id:U.xc_o,note:D.resolved[U.xc_o].note}});toast('Resolved · logged with your name');render()},
+
  stocksave(){const n=D.stock.filter(s=>num('st_'+s.code)!==null).length;D.stockCount[TD]={by:me.name,at:hhmm(),vals:Object.fromEntries(D.stock.map(s=>[s.code,num('st_'+s.code)]))};sb({op:'upsert',t:'stock_counts',on:'count_date',row:{count_date:TD,vals:D.stockCount[TD].vals}});const rs=restockList().length;toast((n<D.stock.length?(D.stock.length-n)+' items still blank — submitted anyway for supervisor':'Stock take submitted')+(rs?' · '+rs+' to restock':''));render()},
  gd(v){U.gd=v||undefined;render(false);window.scrollTo(0,0)},gogd(v){const g=G.find(x=>x.id===v);tab=g.go[0];if(g.go[1])dept=g.go[1];render(false)},
  opendoc(v){U.do_open=v;U.de=null;U.dd=null;render(false);window.scrollTo(0,0)},closedoc(){U.do_open=null;U.de=null;U.dd=null;render(false);window.scrollTo(0,0)},
@@ -1625,7 +1540,7 @@ const A={
   d.outlets.forEach(o=>{const p=ncPl(o);if(p.imp)add(D.cfg.importOutlets,o,'imp');if(p.pck){add(D.cfg.exportOutlets,o,'pck');D.cfg.pack[o]=p.pack.length?[...p.pack]:['BAGS']}if(p.wd)add(D.cfg.washItems,o,'wd');if(p.att)add(D.cfg.attOutlets,o,'att')});
   d.syn.forEach(x=>{if(!D.cfg.synonyms.some(y=>y[0]===x[0]))D.cfg.synonyms.push(x)});
   const pl=(k,w)=>k+' '+w+(k===1?'':'s');
-  U.ncDone={name,app:['DO upload'+(d.sessions.length?' (with '+d.sessions.join('/')+' sessions)':''),...(sku?['SKU count']:[]),'DO cross-check and the billing preview in Reports','Manuals (file a manual under '+name+')',...(n.imp?['Import & Sorting: '+pl(n.imp,'outlet')]:[]),...(n.pck?['Packing & export: '+pl(n.pck,'outlet')]:[]),...(n.wd?['Wash / Dry items: '+pl(n.wd,'outlet')]:[]),...(n.att?['Attires: '+pl(n.att,'outlet')]:[]),...(d.syn.length?['Synonyms: '+d.syn.length+' added']:[])],
+  U.ncDone={name,app:['DO upload'+(d.sessions.length?' (with '+d.sessions.join('/')+' sessions)':''),...(sku?['SKU count']:[]),'The billing preview in Reports','Manuals (file a manual under '+name+')',...(n.imp?['Import & Sorting: '+pl(n.imp,'outlet')]:[]),...(n.pck?['Packing & export: '+pl(n.pck,'outlet')]:[]),...(n.wd?['Wash / Dry items: '+pl(n.wd,'outlet')]:[]),...(n.att?['Attires: '+pl(n.att,'outlet')]:[]),...(d.syn.length?['Synonyms: '+d.syn.length+' added']:[])],
    real:['Drive: folder "'+folder+'" in SG client – Data entry, with one folder per outlet (within 5 minutes)','DO OCR CONTROL: the CLIENTS row (Type '+d.type+', Active = YES), '+pl(d.outlets.length,'OUTLETS row')+', '+pl(d.items.length,'ITEMS row')+(d.syn.length?', '+pl(d.syn.length,'SYNONYMS row'):''),'This month\'s DO OCR TRACKER book, one tab per outlet, one billing column per item','Still by hand afterwards: Billing Entity and Delivery Days on CLIENTS, and each item\'s unit rate in row 4 of the tracker']};
   delete D.ncDraft;U.st_c=key;save();toast(name+' saved everywhere');render()},
  newclient(){const inp=root.querySelector('[data-ladd="newclient"]');const n=inp.value.trim();if(!n)return;const key=n.toUpperCase().replace(/[^A-Z0-9]/g,'');D.clients.push({key,name:n,type:'B',sessions:[],sku:true,stain:true,tc:false,folder:'DAILY TRACKER '+n.toUpperCase(),outlets:[],items:[]});U.st_c=key;save();toast(n+' added — now add outlets and items');render()},
@@ -1635,7 +1550,6 @@ const A={
  newdept(){const inp=root.querySelector('[data-ladd="newdept"]');const n=inp.value.trim();if(!n)return;const id='d'+Date.now();D.depts.push({id,name:n,log:null,secs:[{t:'check',id:'pre',title:'Pre-shift checks',items:[],photos:['Proof photo'],perItem:false}]});U.st_d=id;save();render()},
  stockdel(i){D.stock.splice(+i,1);save();render()},stockadd(){D.stock.push({code:'IT'+Date.now().toString(36),name:'New item',grp:U.st_g&&U.st_g!=='All'?U.st_g:'Other',uom:'',min:0});save();render()},
  role(r,i){const x=D.staff[i];if(x.role===r)return;staffCall({action:'update',id:x.id,role:r},x.name+' is now '+r)},
- sroster(i){const x=D.staff[i];staffCall({action:'update',id:x.id,roster:!x.roster},x.name+(x.roster?' can no longer':' can now')+' open the Roster builder')},
  pin(i){const x=D.staff[i];ask(L1('Reset PIN for '+x.name+'?',x.name+' အတွက် PIN ပြန်သတ်မှတ်မလား?'),L1('They get a new start PIN from you and choose their own at next login. This also unlocks a locked name.','သူတို့သည် သင်ထံမှ စတင် PIN အသစ် ရပြီး နောက်တစ်ကြိမ် ဝင်ချိန်တွင် ကိုယ်ပိုင် PIN ရွေးမည်။ ပိတ်ထားသော အမည်ကိုလည်း ဖွင့်ပေးမည်။'),'Reset PIN',()=>{const p=startPin();staffCall({action:'reset_pin',id:x.id,pin:p},null,()=>showPin(x.name,p))})},
  resign(i){const x=D.staff[i];ask(L1('Remove '+x.name+'?',x.name+' ကို ဖယ်ရှားမလား?'),L1('Use this when someone resigns. They can no longer log in, and their name leaves the login screen. Their past entries and photos keep their name. You can restore them later.','တစ်စုံတစ်ယောက် နုတ်ထွက်သည့်အခါ သုံးပါ။ သူတို့ ဝင်၍ မရတော့ဘဲ ဝင်ရောက်မျက်နှာပြင်မှ အမည် ပျောက်မည်။ ယခင်စာရင်းနှင့် ဓာတ်ပုံများတွင် အမည် ကျန်ရှိမည်။ နောက်မှ ပြန်ထည့်နိုင်သည်။'),'Remove',()=>staffCall({action:'update',id:x.id,active:false},'Removed · past entries keep their name'),true)},
  restore(i){const x=D.staff[i];const p=startPin();staffCall({action:'update',id:x.id,active:true},null,()=>staffCall({action:'reset_pin',id:x.id,pin:p},null,()=>showPin(x.name,p)))},

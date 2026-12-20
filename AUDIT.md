@@ -175,3 +175,9 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
   - sync_waiting(): photos / schedules / mail / push due, in ONE request; service_role only.
 - App: loadToday and loadRecent use pull_changes when present (≈ 4 requests a minute per phone, was ≈ 22); falls back to the per-table reads otherwise.
 - Drive Sync: one sync_waiting call a minute; the push function is called only when a dryer alarm or gas alert is due. Falls back to the old checks before 017.
+
+## p36 · 21 Dec — Roster builder and DO cross-check removed from the app
+- Staff now do both separately (HR's own roster link; DO checks in the DO OCR CONTROL sheet).
+- Removed: both menu items and screens, the roster frame (web/roster.html deleted), the Roster builder column in Settings → Staff, the cross-check guide, the Resolve buttons, the DO mismatches figure in Reports.
+- check(d) now only gives the DO reader status (Read / Reading). It is used by the Live board, DO upload, SKU count and the billing preview.
+- Left in place, harmless: roster_setup, do_resolutions and schedule_exports tables; staff.roster column; Drive Sync's schedule export job (finds nothing new).
