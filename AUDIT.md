@@ -152,3 +152,11 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Banner no longer says the DO reader is "still to come".
 - Audit (code): all 111 button actions and every `act:` have handlers, no unused handlers; every screen and department renders without errors; no `?.` / `??`.
 - Audit (live data, last 14 days, read only): photos all saved to Drive; outlet→client lookup correct for AS / ORCHARD (two clients each), ORQ3, JNDC; 14 FF packing rows on 7 Dec have no session and VRA·FP was keyed twice on 7 Dec (both from before the p27/p28 fixes, left as they are); 34 DOs still Reading, 20 older than 2 days (Coliwoo MR / ORCHARD / RV268, Imperial TCL / AS, FF J10) — reader side; 7 open problem reports.
+
+## p33 · 20 Dec — Photos kept in the app for 7 days
+- Supabase storage email. Storage held 638 MB: task 328 MB, packing 206 MB, DO 77 MB, manuals 25 MB, problem 1 MB. Older than 7 days and already in Drive (first 1,000 rows): 408 task, 338 packing, 238 DO, 7 problem.
+- Settings → Storage & clean-up now: keep 7 days (KEEPD) of every kind (task, packing, DO, problem). One red button clears everything from TD−7 and earlier that is already copied to Drive; anything not yet in Drive stays. Logged in purge_log. Home shows a reminder to a Superadmin when there is something to clear. Nothing is cleared automatically.
+- A photo is marked cleared only when storage confirms it deleted the file (storage returns nothing, without an error, when the policy refuses), so a refused clear never hides photos without freeing space.
+- DO photos are no longer exempt: the reader and the 5-year record use the Drive copy (SG client – Data entry). A cleared photo shows "Cleared from the app after 7 days" with its Drive location; DO photos (drive_path is the Drive file link) get an "Open in Google Drive" button.
+- supabase/015_photo_week.sql: storage_week() gives the figures by day and kind for every photo. Until it is run, the screen falls back to storage_stats (task + packing figures only); clearing works either way.
+- Removed the "of 100 GB on the Supabase Pro plan" line (the plan was a guess).
