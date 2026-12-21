@@ -195,3 +195,4 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - D.cfg.packDaysOut (client|outlet → days) is saved with it; Drive Sync syncDeliveryDays_ (every 5 minutes, or copyDeliveryDaysNow) writes OCR CONTROL → OUTLETS → Delivery Days, only cells that differ: every day = empty (client's days), on call = "On call". COLIWOO RV covers RV298/RV288/RV268. JNDC has no app outlet, so it is not copied.
 - Confirm boxes now keep line breaks and scroll when long.
 - 22 Dec: Export shows every client and outlet again; outlets not due are marked "not due today" and are not flagged on the Due card. "Pick all" picks only the due outlets. Packing still shows only what is due.
+- 22 Dec: Packing also shows every client and outlet again, not-due ones marked "not due today" and not flagged on the Due card. The "Not due today" / extra-delivery step is removed (not needed: anything packed or loaded counts on the card).
