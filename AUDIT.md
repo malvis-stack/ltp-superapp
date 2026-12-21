@@ -181,3 +181,10 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Removed: both menu items and screens, the roster frame (web/roster.html deleted), the Roster builder column in Settings → Staff, the cross-check guide, the Resolve buttons, the DO mismatches figure in Reports.
 - check(d) now only gives the DO reader status (Read / Reading). It is used by the Live board, DO upload, SKU count and the billing preview.
 - Left in place, harmless: roster_setup, do_resolutions and schedule_exports tables; staff.roster column; Drive Sync's schedule export job (finds nothing new).
+
+## p37 · 22 Dec — delivery date switches at 12:00 noon (was 18:00)
+- Packing now starts about 3pm and runs to about 5am. Between 16:30 and 18:00, 4 Coliwoo packing entries (and matching DO uploads / SKU counts) were filed under the delivery that had already left.
+- deliveryDate() and the DO "Uploaded today" list now share delivOf(t): from 12:00 it is the next day's delivery; 00:00–11:59 stays that morning's delivery (late loading, PM / 3RD trip at about 09:00).
+- Work day (06:00 → 05:59) unchanged: no entries at all between 05:00 and 08:00 in two weeks.
+- The DO reader dates a DO from the form itself; its 6-hour rule only applies to old LaundryTrack Pro sheets (no longer used). No reader change.
+- On-screen notes changed from "after 6pm" to "from 12 noon" (DO upload, SKU count, Photos, How-to).
