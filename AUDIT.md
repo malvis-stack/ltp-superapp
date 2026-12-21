@@ -188,3 +188,9 @@ Checked: all 129 buttons/actions in the app, what each one saves, what other pho
 - Work day (06:00 → 05:59) unchanged: no entries at all between 05:00 and 08:00 in two weeks.
 - The DO reader dates a DO from the form itself; its 6-hour rule only applies to old LaundryTrack Pro sheets (no longer used). No reader change.
 - On-screen notes changed from "after 6pm" to "from 12 noon" (DO upload, SKU count, Photos, How-to).
+
+## p38 · 22 Dec — delivery days per outlet (Packing & Export show only what is due)
+- Settings → Packing & export: Su–Sa buttons per outlet + On call (D.cfg.packDays, by export label; not set = every day, [] = on call). "Fill in from the last 4 weeks of export loads" ticks a weekday when the outlet was loaded on at least half of those weekdays.
+- Packing and Export: "Due for <delivery date>" card (done / still to do per client, by session; clients with nothing due listed as not scheduled), client and outlet buttons only for what is due, "Not due today" to add an extra delivery for that date only (D.cfg.packExtra, kept 7 days). An outlet already packed or loaded for the date always counts as due. Weekday = the delivery date's, which switches at 12:00 noon.
+- D.cfg.packDaysOut (client|outlet → days) is saved with it; Drive Sync syncDeliveryDays_ (every 5 minutes, or copyDeliveryDaysNow) writes OCR CONTROL → OUTLETS → Delivery Days, only cells that differ: every day = empty (client's days), on call = "On call". COLIWOO RV covers RV298/RV288/RV268. JNDC has no app outlet, so it is not copied.
+- Confirm boxes now keep line breaks and scroll when long.

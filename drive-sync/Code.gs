@@ -73,7 +73,7 @@ function syncAll(full) {
     if (schedWaiting) try { syncSchedules_(ctx); } catch (e) { console.error('syncSchedules_: ' + e); }
     if (sheetsDue) {
       const hourly = full === true || new Date().getMinutes() < 5;
-      [syncSku_, syncBags_, syncStock_, syncDoResults_, syncControl_, hourly ? skuBackfill_ : null, syncProduction_, syncChecks_].filter(Boolean).forEach(f => {
+      [syncSku_, syncBags_, syncStock_, syncDoResults_, syncControl_, syncDeliveryDays_, hourly ? skuBackfill_ : null, syncProduction_, syncChecks_].filter(Boolean).forEach(f => {
         try { f(ctx); } catch (e) { console.error(f.name + ': ' + e); }   // one failing part must not stop the others
       });
     }
@@ -464,6 +464,33 @@ function trackerRow_(books, oc, code, y, m, fileId) {
 /* ---------- Settings → the DO reader's control sheet (B3, B4) ----------
    Only what is ADDED in the app after this first ran is passed on (the first run just remembers what is there),
    so the old naming differences between the app and the control sheet are left alone. */
+/* Delivery days are set in the app (Settings → Packing & export) and copied here into
+   DO OCR CONTROL → OUTLETS → Delivery Days, so the DO reader's monthly rows and "missing DO" alerts follow the same days.
+   App: null = every day (cell left empty, so the client's own days apply), [] = on call (written "On call": no fixed day).
+   Only cells that differ are written. */
+function syncDeliveryDays_(ctx) {
+  const r = sb_('app_config?select=value&key=eq.packDaysOut');
+  const map = r.length && r[0].value && typeof r[0].value === 'object' ? r[0].value : null;
+  if (!map || !ctx.ocr.outlets.length) return;
+  const sh = SpreadsheetApp.openById(OCR_CONTROL).getSheetByName('OUTLETS');
+  const vals = sh.getDataRange().getValues();
+  const ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  let n = 0;
+  Object.keys(map).forEach(k => {
+    const i = k.indexOf('|'), appClient = k.slice(0, i), appOutlet = k.slice(i + 1);
+    const hit = matchOutlet_(ctx, appClient, appOutlet);
+    if (!hit) return;
+    const row = vals.findIndex((v, j) => j > 0 && String(v[1]) === String(hit.client) && String(v[2]) === String(hit.code));
+    if (row < 1) return;
+    const d = map[k];
+    const want = d === null ? '' : !d.length ? 'On call' : ORDER.filter(x => d.indexOf(x) > -1).join(', ');
+    if (String(vals[row][6] || '').trim() === want) return;
+    sh.getRange(row + 1, 7).setValue(want); n++;
+    console.log('Delivery days ' + hit.client + ' ' + hit.code + ': ' + (want || '(client days)'));
+  });
+  if (n) console.log(n + ' delivery day cell(s) updated in OCR CONTROL');
+}
+function copyDeliveryDaysNow() { syncDeliveryDays_(context_()); }   // run by hand to copy straight away
 function syncControl_(ctx) {
   const ss = SpreadsheetApp.openById(OCR_CONTROL);
   const apps = sb_('clients?select=key,name,type,folder,sessions,outlets,items&active=eq.true');
